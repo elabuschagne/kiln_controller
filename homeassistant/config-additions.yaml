@@ -1,0 +1,41 @@
+# Added to /config/configuration.yaml on the Home Assistant host for the kiln
+# dashboard. The frontend line goes into the existing frontend: block.
+
+frontend:
+  extra_module_url:
+    - /local/kiln/kiln-card.js?v=1.0.0
+
+lovelace:
+  dashboards:
+    kiln-dashboard:
+      mode: yaml
+      filename: dashboards/kiln.yaml
+      title: Kiln
+      icon: mdi:fire
+      show_in_sidebar: true
+
+sensor:
+  - platform: history_stats
+    name: Kiln vent fans today
+    unique_id: kiln_vent_fans_today
+    entity_id: binary_sensor.kiln_controller_vent_fans_left
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Kiln mixing fans today
+    unique_id: kiln_mixing_fans_today
+    entity_id: binary_sensor.kiln_controller_mixing_fans
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Kiln condensation bursts today
+    unique_id: kiln_condensation_bursts_today
+    entity_id: binary_sensor.kiln_controller_condensation_vent_burst
+    state: "on"
+    type: count
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"

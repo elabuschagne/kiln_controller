@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "kiln")(type "KiCad")(uri "${KIPRJMOD}/kiln.kicad_sym")(options "")(descr "Kiln controller parts"))
+)

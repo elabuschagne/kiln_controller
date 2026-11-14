@@ -1,0 +1,24 @@
+Id	Description	Qty	Unit	Designators
+1	Cable, Cat 5, 5 wires	0	m	CAT5_1, CAT5_2, CAT5_3
+2	Cable, Fan cable, 2 wires	0	m	P_FAN_L, P_FAN_R, P_FAN_X
+3	Cable, Jumpers, 2 wires	0	m	J_TRIG_L, J_TRIG_R, J_TRIG_X
+4	Cable, Jumpers, 3 wires	0	m	J_DHT
+5	Cable, Jumpers, 4 wires	0	m	J_INA, J_MUX
+6	Cable, Power, 2 wires	0	m	P_BUCK, P_MOS_L, P_MOS_R, P_MOS_X
+7	Cable, Sense lead, 1 wires	0	m	P_VBS
+8	Cable, USB-C cable, 1 wires	0	m	P_USB
+9	Connector, Battery bus, 12 V 12 Ah AGM, 4 pins	1		BAT
+10	Connector, Battery monitor, INA226, 0x40, second bus, 7 pins	1		INA226
+11	Connector, Buck converter, 12 V to 5 V, USB-C out, 3 pins	1		BUCK
+12	Connector, DHT22 module, electronics box, 3 pins	1		DHT22
+13	Connector, ESP32 dev board, esp32dev, USB-C, 11 pins	1		ESP32
+14	Connector, Fan bank, 2 mixing fans, 2 pins	1		FAN_X
+15	Connector, Fan bank, 6 vent fans, left, 2 pins	1		FAN_L
+16	Connector, Fan bank, 6 vent fans, right, 2 pins	1		FAN_R
+17	Connector, I2C multiplexer, TCA9548A, 0x70, 10 pins	1		TCA9548A
+18	Connector, SHT40, channel 0, outside air, 5 pins	1		SHT40_1
+19	Connector, SHT40, channel 1, kiln air, 5 pins	1		SHT40_2
+20	Connector, SHT40, channel 2, hotbox air, 5 pins	1		SHT40_3
+21	Connector, XY-MOS, mixing fans, 6 pins	1		MOS_X
+22	Connector, XY-MOS, vent fans left, 6 pins	1		MOS_L
+23	Connector, XY-MOS, vent fans right, 6 pins	1		MOS_R

@@ -1,0 +1,366 @@
+# Kiln dashboard (YAML mode). Deployed to /config/dashboards/kiln.yaml on the
+# Home Assistant host; the animated card is /config/www/kiln/kiln-card.js.
+title: Kiln
+views:
+  - title: Kiln
+    path: kiln
+    icon: mdi:fire
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        column_span: 3
+        cards:
+          - type: custom:kiln-card
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Temperature
+            icon: mdi:thermometer
+          - type: history-graph
+            title: Last 24 hours
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.kiln_controller_outside_temperature
+                name: Outside
+              - entity: sensor.kiln_controller_hotbox_temperature
+                name: Hotbox
+              - entity: sensor.kiln_controller_kiln_temperature
+                name: Kiln
+              - entity: sensor.kiln_controller_kiln_dew_point
+                name: Kiln dew point
+          - type: history-graph
+            title: Condensation margin
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.kiln_controller_coldest_surface_above_dew_point
+                name: Coldest surface above dew point
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Moisture
+            icon: mdi:water
+          - type: history-graph
+            title: Water in the air
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.kiln_controller_outside_water_content
+                name: Outside
+              - entity: sensor.kiln_controller_hotbox_water_content
+                name: Hotbox
+              - entity: sensor.kiln_controller_kiln_water_content
+                name: Kiln
+              - entity: sensor.kiln_controller_water_gap
+                name: Kiln over incoming
+          - type: history-graph
+            title: Relative humidity
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.kiln_controller_outside_humidity
+                name: Outside
+              - entity: sensor.kiln_controller_hotbox_humidity
+                name: Hotbox
+              - entity: sensor.kiln_controller_kiln_humidity
+                name: Kiln
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Power
+            icon: mdi:solar-power-variant
+          - type: horizontal-stack
+            grid_options:
+              columns: full
+            cards:
+              - type: gauge
+                entity: sensor.kiln_controller_battery_voltage
+                name: Battery
+                min: 11
+                max: 14.6
+                needle: true
+                segments:
+                  - from: 11
+                    color: "#c4392f"
+                  - from: 11.8
+                    color: "#d08a12"
+                  - from: 12.2
+                    color: "#3c7a44"
+                  - from: 13.3
+                    color: "#2a78d6"
+              - type: gauge
+                entity: sensor.kiln_controller_vent_fans_left_speed
+                name: Left fans
+                unit: "%"
+                min: 0
+                max: 100
+                needle: true
+                segments:
+                  - from: 0
+                    color: "#9c9389"
+                  - from: 1
+                    color: "#3c7a44"
+                  - from: 75
+                    color: "#2a78d6"
+              - type: gauge
+                entity: sensor.kiln_controller_vent_fans_right_speed
+                name: Right fans
+                unit: "%"
+                min: 0
+                max: 100
+                needle: true
+                segments:
+                  - from: 0
+                    color: "#9c9389"
+                  - from: 1
+                    color: "#3c7a44"
+                  - from: 75
+                    color: "#2a78d6"
+              - type: gauge
+                entity: sensor.kiln_controller_mixing_fans_speed
+                name: Mixing fans
+                unit: "%"
+                min: 0
+                max: 100
+                needle: true
+                segments:
+                  - from: 0
+                    color: "#9c9389"
+                  - from: 1
+                    color: "#3c7a44"
+                  - from: 75
+                    color: "#2a78d6"
+          - type: tile
+            entity: binary_sensor.kiln_controller_battery_low
+            name: Low-battery cutoff
+          - type: tile
+            entity: binary_sensor.kiln_controller_battery_critical
+            name: Absolute limit
+          - type: history-graph
+            title: Battery, last 48 hours
+            hours_to_show: 48
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.kiln_controller_battery_voltage
+                name: Battery
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Control
+            icon: mdi:tune-variant
+          - type: tile
+            entity: switch.kiln_controller_automatic_fan_control
+            name: Automatic fan control
+            grid_options:
+              columns: full
+            features:
+              - type: toggle
+          - type: tile
+            entity: select.kiln_controller_vent_fans_left_mode
+            name: Vent fans left
+            grid_options:
+              columns: full
+            features:
+              - type: select-options
+          - type: tile
+            entity: select.kiln_controller_vent_fans_right_mode
+            name: Vent fans right
+            grid_options:
+              columns: full
+            features:
+              - type: select-options
+          - type: tile
+            entity: select.kiln_controller_mixing_fans_mode
+            name: Mixing fans
+            grid_options:
+              columns: full
+            features:
+              - type: select-options
+          - type: tile
+            entity: switch.kiln_controller_automatic_mixing_fans
+            name: Automatic mixing fans
+            features:
+              - type: toggle
+          - type: tile
+            entity: switch.kiln_controller_condensation_relief
+            name: Condensation relief
+            features:
+              - type: toggle
+          - type: tile
+            entity: switch.kiln_controller_automatic_fan_speed
+            name: Automatic fan speed
+            features:
+              - type: toggle
+          - type: markdown
+            content: >-
+              **Auto** follows fan control. **On** and **Off** override it and the
+              hotbox limit, and go back to Auto when the controller restarts.
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Fans
+            icon: mdi:fan
+          - type: tile
+            entity: sensor.kiln_vent_fans_today
+            name: Vent fans today
+            icon: mdi:fan
+          - type: tile
+            entity: sensor.kiln_condensation_bursts_today
+            name: Condensation bursts today
+            icon: mdi:water-alert
+          - type: tile
+            entity: sensor.kiln_mixing_fans_today
+            name: Mixing fans today
+            icon: mdi:fan-chevron-down
+          - type: history-graph
+            title: Fan activity, last 24 hours
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities:
+              - entity: binary_sensor.kiln_controller_vent_fans_left
+                name: Vent fans left
+              - entity: binary_sensor.kiln_controller_vent_fans_right
+                name: Vent fans right
+              - entity: binary_sensor.kiln_controller_mixing_fans
+                name: Mixing fans
+              - entity: binary_sensor.kiln_controller_condensation_vent_burst
+                name: Condensation burst
+              - entity: binary_sensor.kiln_controller_condensation_likely
+                name: Condensation likely
+          - type: history-graph
+            title: Fan speed, last 24 hours
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.kiln_controller_vent_fans_left_speed
+                name: Vent fans left
+              - entity: sensor.kiln_controller_vent_fans_right_speed
+                name: Vent fans right
+              - entity: sensor.kiln_controller_mixing_fans_speed
+                name: Mixing fans
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Controller
+            icon: mdi:chip
+          - type: tile
+            entity: sensor.kiln_controller_fan_decision
+            name: Fan decision
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.kiln_controller_electronics_box_temperature
+            name: Electronics box
+          - type: tile
+            entity: sensor.kiln_controller_electronics_box_humidity
+            name: Box humidity
+          - type: tile
+            entity: sensor.kiln_controller_wifi_signal
+            name: WiFi signal
+          - type: tile
+            entity: sensor.kiln_controller_uptime
+            name: Uptime
+          - type: tile
+            entity: sensor.kiln_controller_firmware_version
+            name: Firmware
+          - type: logbook
+            title: Recent events
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            target:
+              entity_id:
+                - binary_sensor.kiln_controller_vent_fans_left
+                - binary_sensor.kiln_controller_mixing_fans
+                - binary_sensor.kiln_controller_condensation_vent_burst
+                - binary_sensor.kiln_controller_battery_low
+                - binary_sensor.kiln_controller_battery_critical
+                - switch.kiln_controller_automatic_fan_control
+
+      - type: grid
+        column_span: 3
+        cards:
+          - type: heading
+            heading: Tuning
+            icon: mdi:cog
+          - type: grid
+            columns: 2
+            square: false
+            grid_options:
+              columns: full
+            cards:
+              - type: entities
+                title: Vent fans, when to run
+                entities:
+                  - entity: number.kiln_controller_water_gap_to_start
+                    name: Water gap to start
+                  - entity: number.kiln_controller_water_gap_to_stop
+                    name: Water gap to stop
+                  - entity: number.kiln_controller_hotbox_lead_to_start
+                    name: Hotbox lead to start
+                  - entity: number.kiln_controller_hotbox_lead_to_stop
+                    name: Hotbox lead to stop
+                  - entity: number.kiln_controller_hotbox_lead_to_stop_on_battery
+                    name: Hotbox lead to stop on battery
+                  - entity: number.kiln_controller_strong_heat_lead
+                    name: Strong heat lead
+                  - entity: number.kiln_controller_strong_heat_dew_spare
+                    name: Strong heat dew spare
+                  - entity: number.kiln_controller_minimum_run_time
+                    name: Minimum run time
+                  - entity: number.kiln_controller_minimum_rest_time
+                    name: Minimum rest time
+              - type: entities
+                title: Protection and condensation
+                entities:
+                  - entity: number.kiln_controller_hotbox_limit
+                    name: Hotbox limit
+                  - entity: number.kiln_controller_battery_absolute_limit
+                    name: Battery absolute limit (all fans)
+                  - entity: number.kiln_controller_condensation_margin
+                    name: Condensation margin
+                  - entity: number.kiln_controller_condensation_burst_length
+                    name: Condensation burst length
+                  - entity: number.kiln_controller_condensation_pause
+                    name: Condensation pause
+              - type: entities
+                title: Vent fans, battery and speed
+                entities:
+                  - entity: number.kiln_controller_battery_resume
+                    name: Restart above battery
+                  - entity: number.kiln_controller_battery_cutoff
+                    name: Stop below battery (all fans)
+                  - entity: number.kiln_controller_battery_voltage_for_full_speed
+                    name: Speed control target
+                  - entity: number.kiln_controller_fan_speed_on_battery
+                    name: Speed at 13.0 V
+                  - entity: number.kiln_controller_fan_speed_at_cutoff
+                    name: Lowest speed (at stop voltage)
+              - type: entities
+                title: Mixing fans, battery and speed
+                entities:
+                  - entity: number.kiln_controller_mixing_fans_start_voltage
+                    name: Start above battery
+                  - entity: number.kiln_controller_mixing_fans_stop_voltage
+                    name: Stop below battery
+                  - entity: number.kiln_controller_mixing_fans_target_voltage
+                    name: Speed control target
+                  - entity: number.kiln_controller_mixing_fans_lowest_speed
+                    name: Lowest speed

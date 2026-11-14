@@ -1,0 +1,57 @@
+
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+  extra_module_url:
+    - /local/kiln/kiln-card.js?v=1.0.0
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# Behind Cloudflare Tunnel (cloudflared container on iot-network)
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 172.16.0.0/12
+  ip_ban_enabled: true
+  login_attempts_threshold: 5
+
+# Kiln controller dashboard (kiln_controller/homeassistant in the project)
+lovelace:
+  dashboards:
+    kiln-dashboard:
+      mode: yaml
+      filename: dashboards/kiln.yaml
+      title: Kiln
+      icon: mdi:fire
+      show_in_sidebar: true
+
+sensor:
+  - platform: history_stats
+    name: Kiln vent fans today
+    unique_id: kiln_vent_fans_today
+    entity_id: binary_sensor.kiln_controller_vent_fans_left
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Kiln mixing fans today
+    unique_id: kiln_mixing_fans_today
+    entity_id: binary_sensor.kiln_controller_mixing_fans
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Kiln condensation bursts today
+    unique_id: kiln_condensation_bursts_today
+    entity_id: binary_sensor.kiln_controller_condensation_vent_burst
+    state: "on"
+    type: count
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"

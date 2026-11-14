@@ -1,0 +1,17 @@
+# Cloudflare Tunnel for the kiln controller. Runs on an always-on machine on
+# the home network (the nuc), not on the ESP32.
+#
+# The public hostname and its target (http://192.168.2.131:80) are set in the
+# Cloudflare dashboard; this container only needs the tunnel token, read from
+# .env next to this file (see .env.example).
+#
+# Start:  docker compose up -d
+# Logs:   docker compose logs -f
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    network_mode: host
+    restart: unless-stopped

@@ -1,0 +1,226 @@
+# Kiln controller wiring, for WireViz (https://github.com/wireviz/WireViz).
+# Render with:  wireviz hardware/controller.yml
+# Matches WIRING.md; change both together.
+
+metadata:
+  title: Kiln controller wiring
+
+options:
+  fontname: arial
+  bgcolor: WH
+
+connectors:
+  ESP32:
+    type: ESP32 dev board
+    subtype: esp32dev, USB-C
+    pinlabels: [3V3, GND, GPIO21 SDA, GPIO22 SCL, GPIO13 SDA2, GPIO14 SCL2, GPIO4 DHT, GPIO26 left, GPIO25 right, GPIO32 mix, USB-C 5V]
+    notes: GPIO23 is the optional mixing-fan 4th wire (mix_speed_wire 1)
+
+  BUCK:
+    type: Buck converter
+    subtype: 12 V to 5 V, USB-C out
+    pinlabels: [IN+, IN-, USB-C]
+
+  BAT:
+    type: Battery bus
+    subtype: 12 V 12 Ah AGM
+    pinlabels: [+ buck fuse, + fan fuse, + INA226 fuse 1 A, "-"]
+    notes: Fed from the battery side, not the charge controller's load output
+
+  TCA9548A:
+    type: I2C multiplexer
+    subtype: TCA9548A, 0x70
+    pinlabels: [VIN, GND, SDA, SCL, SC0, SD0, SC1, SD1, SC2, SD2]
+
+  SHT40_1:
+    type: SHT40
+    subtype: channel 0, outside air
+    pinlabels: [VIN, 3VO, GND, SCL, SDA]
+  SHT40_2:
+    type: SHT40
+    subtype: channel 1, kiln air
+    pinlabels: [VIN, 3VO, GND, SCL, SDA]
+  SHT40_3:
+    type: SHT40
+    subtype: channel 2, hotbox air
+    pinlabels: [VIN, 3VO, GND, SCL, SDA]
+
+  INA226:
+    type: Battery monitor
+    subtype: INA226, 0x40, second bus
+    pinlabels: [VCC, GND, SCL, SDA, VBS, IN+, IN-]
+    notes: IN+ / IN- wait for the shunt
+
+  DHT22:
+    type: DHT22 module
+    subtype: electronics box
+    pinlabels: [+, out, "-"]
+
+  MOS_L: &xymos
+    type: XY-MOS
+    subtype: vent fans left
+    pinlabels: [TRIG/PWM, GND, VIN+, VIN-, OUT+, OUT-]
+    notes: Diode across OUT+/OUT-, stripe to OUT+ (SS34, 1N5819, UF4007)
+  MOS_R:
+    <<: *xymos
+    subtype: vent fans right
+  MOS_X:
+    <<: *xymos
+    subtype: mixing fans
+
+  FAN_L: &fans
+    type: Fan bank
+    subtype: 6 vent fans, left
+    pinlabels: [+, "-"]
+    notes: Tach wires unconnected
+  FAN_R:
+    <<: *fans
+    subtype: 6 vent fans, right
+  FAN_X:
+    <<: *fans
+    subtype: 2 mixing fans
+
+cables:
+  CAT5_1: &cat5
+    type: Cat 5
+    wirecount: 5
+    colors: [BU, GN, GNWH, OG, BN]
+    notes: Spare pairs BUWH, OGWH, BNWH unused; green (3VO) insulated
+  CAT5_2:
+    <<: *cat5
+  CAT5_3:
+    <<: *cat5
+
+  J_MUX:
+    type: Jumpers
+    wirecount: 4
+    colors: [RD, BK, BU, YE]
+  J_INA:
+    type: Jumpers
+    wirecount: 4
+    colors: [RD, BK, YE, BU]
+  J_DHT:
+    type: Jumpers
+    wirecount: 3
+    colors: [RD, WH, BK]
+  J_TRIG_L: &trig
+    type: Jumpers
+    wirecount: 2
+    colors: [OG, BK]
+  J_TRIG_R:
+    <<: *trig
+  J_TRIG_X:
+    <<: *trig
+
+  P_BUCK:
+    type: Power
+    wirecount: 2
+    colors: [RD, BK]
+  P_USB:
+    type: USB-C cable
+    wirecount: 1
+    colors: [BK]
+  P_VBS:
+    type: Sense lead
+    wirecount: 1
+    colors: [RD]
+  P_MOS_L: &pmos
+    type: Power
+    wirecount: 2
+    colors: [RD, BK]
+  P_MOS_R:
+    <<: *pmos
+  P_MOS_X:
+    <<: *pmos
+  P_FAN_L: &pfan
+    type: Fan cable
+    wirecount: 2
+    colors: [RD, BK]
+  P_FAN_R:
+    <<: *pfan
+  P_FAN_X:
+    <<: *pfan
+
+connections:
+  # Power
+  - - BAT: [+ buck fuse, "-"]
+    - P_BUCK: [1, 2]
+    - BUCK: [IN+, IN-]
+  - - BUCK: [USB-C]
+    - P_USB: [1]
+    - ESP32: [USB-C 5V]
+
+  # Main I2C bus and multiplexer
+  - - ESP32: [3V3, GND, GPIO21 SDA, GPIO22 SCL]
+    - J_MUX: [1, 2, 3, 4]
+    - TCA9548A: [VIN, GND, SDA, SCL]
+
+  # SHT40 sensors on Cat 5: power from the ESP32, I2C from a mux channel
+  - - ESP32: [3V3, GND]
+    - CAT5_1: [1, 3]
+    - SHT40_1: [VIN, GND]
+  - - TCA9548A: [SC0, SD0]
+    - CAT5_1: [4, 5]
+    - SHT40_1: [SCL, SDA]
+  - - CAT5_1: [2]
+    - SHT40_1: [3VO]
+  - - ESP32: [3V3, GND]
+    - CAT5_2: [1, 3]
+    - SHT40_2: [VIN, GND]
+  - - TCA9548A: [SC1, SD1]
+    - CAT5_2: [4, 5]
+    - SHT40_2: [SCL, SDA]
+  - - CAT5_2: [2]
+    - SHT40_2: [3VO]
+  - - ESP32: [3V3, GND]
+    - CAT5_3: [1, 3]
+    - SHT40_3: [VIN, GND]
+  - - TCA9548A: [SC2, SD2]
+    - CAT5_3: [4, 5]
+    - SHT40_3: [SCL, SDA]
+  - - CAT5_3: [2]
+    - SHT40_3: [3VO]
+
+  # Battery monitor on the second bus
+  - - ESP32: [3V3, GND, GPIO14 SCL2, GPIO13 SDA2]
+    - J_INA: [1, 2, 3, 4]
+    - INA226: [VCC, GND, SCL, SDA]
+  - - BAT: [+ INA226 fuse 1 A]
+    - P_VBS: [1]
+    - INA226: [VBS]
+
+  # Electronics box DHT22
+  - - ESP32: [3V3, GPIO4 DHT, GND]
+    - J_DHT: [1, 2, 3]
+    - DHT22: [+, out, "-"]
+
+  # Fan switching: one XY-MOS per output, switching the fans' minus side
+  - - ESP32: [GPIO26 left, GND]
+    - J_TRIG_L: [1, 2]
+    - MOS_L: [TRIG/PWM, GND]
+  - - BAT: [+ fan fuse, "-"]
+    - P_MOS_L: [1, 2]
+    - MOS_L: [VIN+, VIN-]
+  - - MOS_L: [OUT+, OUT-]
+    - P_FAN_L: [1, 2]
+    - FAN_L: [+, "-"]
+
+  - - ESP32: [GPIO25 right, GND]
+    - J_TRIG_R: [1, 2]
+    - MOS_R: [TRIG/PWM, GND]
+  - - BAT: [+ fan fuse, "-"]
+    - P_MOS_R: [1, 2]
+    - MOS_R: [VIN+, VIN-]
+  - - MOS_R: [OUT+, OUT-]
+    - P_FAN_R: [1, 2]
+    - FAN_R: [+, "-"]
+
+  - - ESP32: [GPIO32 mix, GND]
+    - J_TRIG_X: [1, 2]
+    - MOS_X: [TRIG/PWM, GND]
+  - - BAT: [+ fan fuse, "-"]
+    - P_MOS_X: [1, 2]
+    - MOS_X: [VIN+, VIN-]
+  - - MOS_X: [OUT+, OUT-]
+    - P_FAN_X: [1, 2]
+    - FAN_X: [+, "-"]
