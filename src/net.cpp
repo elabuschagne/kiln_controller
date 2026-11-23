@@ -5,8 +5,10 @@
 #include <WiFi.h>
 #include <time.h>
 
+#include "battery.h"
 #include "config.h"
 #include "klog.h"
+#include "params.h"
 #include "settings.h"
 
 namespace {
@@ -19,6 +21,10 @@ uint32_t lastAttemptMs = 0;
 String apName;
 bool outageTest = false;
 volatile uint8_t lastDisconnectReason = 0;
+// Night radio schedule.
+uint32_t radioOffAt = 0;      // when the radio is to go off (a moment after the state changes, for MQTT)
+bool radioIsOff = false;
+bool scheduleLogged = false;  // the first cycle of a night is logged, not every one
 
 void startAp() {
   if (apUp) return;
@@ -52,24 +58,64 @@ void enter(net::State next) {
   stateSince = millis();
 }
 
+// Applies wifi_sleep when it changed (or always, with force).
+void applySleep(bool force) {
+  static int applied = -1;
+  const int want = params::get(params::WifiSleep) >= 0.5f ? 1 : 0;
+  if (!force && want == applied) return;
+  WiFi.setSleep(want == 1);
+  if (want != applied) klog("[net] WiFi power save %s", want ? "on" : "off");
+  applied = want;
+}
+
 void onConnected() {
   // Let the WiFi stack handle brief drops itself while we are on the network.
   WiFi.setAutoReconnect(true);
-  // Keep the radio awake: in power-save it sleeps between beacons, and on the
-  // kiln's weak link it misses enough of them that requests to the board are lost.
-  WiFi.setSleep(false);
+  // Power save (wifi_sleep): the radio dozes between beacons. It saves about a
+  // third of the controller's own current, but on a weak link it can miss
+  // enough of them that requests to the board are lost; wifi_sleep 0 keeps it
+  // awake.
+  applySleep(true);
   lastDisconnectReason = 0;
   MDNS.end();
   if (MDNS.begin(settings::name().c_str())) MDNS.addService("http", "tcp", 80);
-  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  configTzTime(TIME_ZONE, "pool.ntp.org", "time.nist.gov");
   klog("[net] connected to \"%s\" (%d dBm), http://%s/ or http://%s.local/", WiFi.SSID().c_str(),
        WiFi.RSSI(), WiFi.localIP().toString().c_str(), settings::name().c_str());
   enter(net::State::Connected);
 }
 
+// Whether the night radio schedule applies now.
+bool nightRadioDue() {
+  if (params::get(params::NightRadio) < 0.5f) return false;
+  const time_t t = time(nullptr);
+  if (t < 1700000000) return false;  // no clock yet
+  struct tm lt;
+  localtime_r(&t, &lt);
+  const int from = static_cast<int>(params::get(params::NightFromH));
+  const int to = static_cast<int>(params::get(params::NightToH));
+  const bool inWindow =
+      from <= to ? lt.tm_hour >= from && lt.tm_hour < to : lt.tm_hour >= from || lt.tm_hour < to;
+  if (!inWindow) return false;
+  const float soc = battery::get().soc;
+  return !isnan(soc) && soc < params::get(params::RadioSoc);
+}
+
+void radioOff(uint32_t now) {
+  if (!scheduleLogged) {
+    scheduleLogged = true;
+    klog("[net] night radio schedule: battery about %.0f %%, radio off %.0f min at a time with short wakes",
+         battery::get().soc, params::get(params::RadioOffMin));
+  }
+  enter(net::State::RadioOff);
+  radioOffAt = now + 2000;  // MQTT says goodbye first (it sees the state change)
+}
+
 // Runs on the WiFi task. Logs why a connection or an attempt ended, once per
 // distinct reason so that a long outage does not fill the log.
 void onStaDisconnected(WiFiEvent_t, WiFiEventInfo_t info) {
+  // The night radio schedule's own disconnects and failed wakes are not news.
+  if (st == net::State::RadioOff || st == net::State::Waking) return;
   const uint8_t reason = info.wifi_sta_disconnected.reason;
   if (reason == lastDisconnectReason) return;
   lastDisconnectReason = reason;
@@ -116,10 +162,21 @@ void loop() {
 
   const uint32_t now = millis();
 
-  if (WiFi.status() == WL_CONNECTED) {
+  // While going off for the night the link is still up for a moment: that is
+  // not a new connection.
+  if (WiFi.status() == WL_CONNECTED && st != State::RadioOff) {
     if (st != State::Connected) {
       onConnected();
-    } else if (apUp && now - stateSince >= AP_LINGER_MS && WiFi.softAPgetStationNum() == 0) {
+      return;
+    }
+    applySleep(false);
+    const bool nightDue = nightRadioDue();
+    if (!nightDue) scheduleLogged = false;
+    if (!apUp && now - stateSince >= RADIO_AWAKE_MS && nightDue) {
+      radioOff(now);
+      return;
+    }
+    if (apUp && now - stateSince >= AP_LINGER_MS && WiFi.softAPgetStationNum() == 0) {
       // Only after a long unbroken connection: on a marginal link that keeps
       // dropping, the AP stays available.
       stopAp();
@@ -128,6 +185,33 @@ void loop() {
   }
 
   switch (st) {
+    case State::RadioOff:
+      if (!radioIsOff && static_cast<int32_t>(now - radioOffAt) >= 0) {
+        WiFi.setAutoReconnect(false);
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+        radioIsOff = true;
+      }
+      if (radioIsOff && now - stateSince >= params::get(params::RadioOffMin) * 60000UL) {
+        WiFi.mode(WIFI_STA);
+        radioIsOff = false;
+        lastDisconnectReason = 0;
+        startConnect();
+        enter(State::Waking);
+      }
+      break;
+
+    case State::Waking:
+      if (now - stateSince >= WIFI_CONNECT_TIMEOUT_MS) {
+        if (nightRadioDue()) {
+          klog("[net] night wake: WiFi not reachable, radio off again");
+          radioOff(now);
+        } else {
+          enter(State::Connecting);  // the night is over: the normal fallback applies
+        }
+      }
+      break;
+
     case State::Connected:
       klog("[net] WiFi lost");
       enter(State::Connecting);
@@ -180,6 +264,8 @@ const char* stateName() {
     case State::Connecting: return "connecting";
     case State::Connected: return "connected";
     case State::Fallback: return "fallback";
+    case State::RadioOff: return "radio off (night)";
+    case State::Waking: return "night wake";
   }
   return "";
 }

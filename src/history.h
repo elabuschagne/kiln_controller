@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-// Temperature/humidity history for the status page graph.
+// Temperature, humidity, battery and fan history for the status page graph.
 //
 // Readings are kept at three resolutions: every minute for 6 hours, 10-minute
 // averages for 3 days and hourly averages for 30 days. The buffers live in RAM

@@ -34,7 +34,7 @@ Letters: **A** board A header, **B** board B header, **K** board C header, **J**
 |---|---|---|
 | U6 | INA226 battery monitor, 0x40 | In a female header strip; use the small IN+/IN− pins, not the big current holes |
 | K1 | JST-XH 4-pin header | Second I2C from A7 |
-| K2 | JST-XH 3-pin header | Battery sense: VBS (from F3), IN+, IN− (to the shunt, once fitted) |
+| K2 | JST-XH 3-pin header | Battery sense: VBS (from F3), IN+ (from RS1 pin 3 through F5), IN− (from RS1 pin 4) |
 
 ## 12 V side (mounting plate, no proto board)
 
@@ -46,7 +46,9 @@ Letters: **A** board A header, **B** board B header, **K** board C header, **J**
 | F1 | Blade fuse, 2 A | Battery bus to the buck converter |
 | F2 | Blade fuse, 10 A | Battery bus to the fans (+12V_FAN) |
 | F3 | Blade fuse, 1 A | Battery bus to the INA226 VBS sense lead (K2 pin 1) |
-| F4 | Blade fuse, 15 A, inline holder | Main fuse in the battery + lead, close to the battery terminal: battery to the shunt and the battery bus (charge controller, F1-F3) |
+| F4 | Blade fuse, 15 A, inline holder | Main fuse in the battery + lead, close to the battery terminal: battery to the shunt RS1, then the battery bus (charge controller, F1-F3) |
+| RS1 | Shunt, 20 A / 75 mV (3.75 mΩ) | In the battery + lead between F4 and the battery bus, so all current in and out passes through it. Pin 1 (I+) big bolt on the battery side, pin 2 (I−) big bolt on the bus side, pin 3 (S+) and pin 4 (S−) the small sense screws at each end. Firmware `shunt_mohm` 3.75; `shunt_flip 1` if charging reads negative |
+| F5 | Blade fuse, 1 A, inline holder | In the IN+ sense lead, at the shunt end: RS1 pin 3 to K2 pin 2. Protects the thin lead, not the INA226 |
 | U9 | Buck converter, 12 V to 5 V | |
 | P1 | The buck's USB-C lead | Plugs into the ESP32 (U1) |
 | C1 | Electrolytic, 470 µF 25 V | Across the fan supply at the XY-MOS modules; mind the polarity |
@@ -69,4 +71,3 @@ Letters: **A** board A header, **B** board B header, **K** board C header, **J**
 |---|---|
 | SHT40 outside, kiln and hotbox, each on Cat 5 | B2, B3, B4 |
 | DHT22 module in the electronics box | A4 |
-| Shunt, 20 A / 75 mV (on order) | K2 pins 2-3, in the battery + lead after F4; a 1 A inline blade fuse in the IN+ sense lead at the shunt end |

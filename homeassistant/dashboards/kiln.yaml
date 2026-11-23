@@ -142,6 +142,12 @@ views:
                   - from: 75
                     color: "#2a78d6"
           - type: tile
+            entity: sensor.kiln_controller_battery_current
+            name: Battery current (+ charging)
+          - type: tile
+            entity: sensor.kiln_controller_battery_charge_estimate
+            name: Charge (estimate)
+          - type: tile
             entity: binary_sensor.kiln_controller_battery_low
             name: Low-battery cutoff
           - type: tile
@@ -155,6 +161,16 @@ views:
             entities:
               - entity: sensor.kiln_controller_battery_voltage
                 name: Battery
+              - entity: sensor.kiln_controller_battery_current
+                name: Battery current
+          - type: history-graph
+            title: Battery charge estimate, last 7 days
+            hours_to_show: 168
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.kiln_controller_battery_charge_estimate
+                name: Charge
 
       - type: grid
         cards:
@@ -353,6 +369,10 @@ views:
                     name: Speed at 13.0 V
                   - entity: number.kiln_controller_fan_speed_at_cutoff
                     name: Lowest speed (at stop voltage)
+                  - entity: number.kiln_controller_vent_fans_speed_p_gain
+                    name: Speed P gain
+                  - entity: number.kiln_controller_vent_fans_speed_i_gain
+                    name: Speed I gain
               - type: entities
                 title: Mixing fans, battery and speed
                 entities:
@@ -364,3 +384,11 @@ views:
                     name: Speed control target
                   - entity: number.kiln_controller_mixing_fans_lowest_speed
                     name: Lowest speed
+                  - entity: number.kiln_controller_mixing_fans_speed_p_gain
+                    name: Speed P gain
+                  - entity: number.kiln_controller_mixing_fans_speed_i_gain
+                    name: Speed I gain
+                  - entity: number.kiln_controller_mixing_fans_speed_up_rate
+                    name: Fastest speed-up
+                  - entity: number.kiln_controller_mixing_fans_rest_after_battery_stop
+                    name: Rest after battery stop

@@ -31,7 +31,7 @@ const entityIds = (p, weather) => {
     kilnT: s('kiln_temperature'), kilnH: s('kiln_humidity'), kilnW: s('kiln_water_content'),
     dew: s('kiln_dew_point'), margin: s('coldest_surface_above_dew_point'),
     gap: s('water_gap'), heat: s('heat_difference'), reason: s('fan_decision'),
-    bat: s('battery_voltage'), boxT: s('electronics_box_temperature'), boxH: s('electronics_box_humidity'),
+    bat: s('battery_voltage'), batA: s('battery_current'), batSoc: s('battery_charge'), boxT: s('electronics_box_temperature'), boxH: s('electronics_box_humidity'),
     fanL: b('vent_fans_left'), fanR: b('vent_fans_right'), mix: b('mixing_fans'),
     auto: `switch.${p}_automatic_fan_control`, batLow: b('battery_low'),
     modeL: sel('vent_fans_left_mode'), modeR: sel('vent_fans_right_mode'), modeMix: sel('mixing_fans_mode'),
@@ -497,15 +497,20 @@ class KilnCard extends HTMLElement {
       (gap > 0 ? 'kiln air is wetter than incoming' : 'incoming air is wetter') +
       (heat == null ? '' : ` · hotbox ${heat >= 0 ? '+' : ''}${f1(heat)} °C`);
 
-    // Battery: 11.5 V empty to 12.8 V full at rest; 13.3 V and up is charging.
-    const v = this._num(e.bat);
+    // Battery: the controller's charge estimate when there is one, else
+    // 11.5 V empty to 12.8 V full at rest. Charging from the current (+ into
+    // the battery) when there is a reading, else 13.3 V and up.
+    const v = this._num(e.bat), amps = this._num(e.batA), soc = this._num(e.batSoc);
     $('batV').textContent = v == null ? '–' : v.toFixed(2) + ' V';
     const fill = $('batFill');
-    fill.style.width = v == null ? '0' : Math.max(4, Math.min(100, (v - 11.5) / 1.3 * 100)) * 0.38 + 'px';
+    const pct = soc != null ? soc : v == null ? null : (v - 11.5) / 1.3 * 100;
+    fill.style.width = pct == null ? '0' : Math.max(4, Math.min(100, pct)) * 0.38 + 'px';
     fill.style.backgroundColor = batLow || (v != null && v < 11.9) ? 'var(--kc-bad)' : v != null && v < 12.2 ? 'var(--kc-warn)' : 'var(--kc-ok)';
-    const charging = v != null && v >= 13.3;
+    const charging = amps != null ? amps > 0.05 : v != null && v >= 13.3;
     fill.classList.toggle('charging', charging);
-    $('batSub').textContent = v == null ? 'no reading' : batLow ? 'low: fans held off' : charging ? 'charging' : 'on battery';
+    const ampsText = (amps == null ? '' : ` ${amps > 0 ? '+' : ''}${amps.toFixed(2)} A`) +
+      (soc == null ? '' : ` · ~${Math.round(soc)} %`);
+    $('batSub').textContent = v == null ? 'no reading' : (batLow ? 'low: fans held off' : charging ? 'charging' : 'on battery') + ampsText;
     $('batSub').style.color = batLow ? 'var(--kc-bad)' : '';
 
     // Electronics box: hidden until its sensor reports.

@@ -20,19 +20,42 @@ constexpr uint32_t SAVE_EVERY_MINUTES = 10;
 constexpr char FILE_PATH[] = "/history.bin";
 constexpr char TEMP_PATH[] = "/history.tmp";
 constexpr uint32_t FILE_MAGIC = 0x4B484953;  // "KHIS"
-constexpr uint16_t FILE_VERSION = 3;         // bump when Sample, TierState or the tier sizes change
+constexpr uint16_t FILE_VERSION = 4;         // bump when Sample, TierState or the tier sizes change
 
 struct Sample {
   int16_t t[N];     // 0.01 C, NO_DATA when the sensor had no reading
   uint16_t h[N];    // 0.01 % RH
   uint16_t v;       // battery, mV; 0 when there was no reading
   uint8_t f[FANS];  // average speed in %, counting off as 0; NO_FAN when not recorded
+  int16_t a;        // battery current, 10 mA, + charging; NO_DATA when there was no reading
 };
 
 struct TierState {
   uint16_t head;  // next slot to write
   uint16_t count;
   // Running totals for the sample being averaged.
+  int32_t sumT[N];
+  uint32_t sumH[N];
+  uint16_t n[N];
+  uint32_t sumV;
+  uint16_t nV;
+  uint32_t sumF[FANS];
+  uint16_t nF;
+  float sumA;  // A, each a minute's mean
+  uint16_t nA;
+};
+
+// Version 3 files, from before the battery current, are converted on load.
+struct SampleV3 {
+  int16_t t[N];
+  uint16_t h[N];
+  uint16_t v;
+  uint8_t f[FANS];
+};
+
+struct TierStateV3 {
+  uint16_t head;
+  uint16_t count;
   int32_t sumT[N];
   uint32_t sumH[N];
   uint16_t n[N];
@@ -109,6 +132,15 @@ struct FileHeader {
   uint32_t savedEpoch;  // 0 when the clock was not set
   uint32_t minutes;
   TierState tier[TIER_COUNT];
+};
+
+struct FileHeaderV3 {
+  uint32_t magic;
+  uint16_t version;
+  uint16_t sampleSize;
+  uint32_t savedEpoch;
+  uint32_t minutes;
+  TierStateV3 tier[TIER_COUNT];
 };
 
 struct FileHeaderV2 {
@@ -200,6 +232,7 @@ bool loadV1(File& f) {
       memcpy(t.buf[j].h, old.h, sizeof(old.h));
       t.buf[j].v = 0;
       memset(t.buf[j].f, NO_FAN, sizeof(t.buf[j].f));
+      t.buf[j].a = NO_DATA;
     }
     t.s = TierState{};
     t.s.head = h.tier[i].head;
@@ -207,6 +240,42 @@ bool loadV1(File& f) {
     memcpy(t.s.sumT, h.tier[i].sumT, sizeof(t.s.sumT));
     memcpy(t.s.sumH, h.tier[i].sumH, sizeof(t.s.sumH));
     memcpy(t.s.n, h.tier[i].n, sizeof(t.s.n));
+  }
+  if (!ok) return false;
+  minutes = h.minutes;
+  savedEpoch = h.savedEpoch;
+  return true;
+}
+
+bool loadV3(File& f) {
+  size_t expected = sizeof(FileHeaderV3);
+  for (const Tier& t : tiers) expected += t.capacity * sizeof(SampleV3);
+
+  FileHeaderV3 h;
+  bool ok = f.size() == expected && f.read(reinterpret_cast<uint8_t*>(&h), sizeof(h)) == sizeof(h) &&
+            h.magic == FILE_MAGIC && h.version == 3 && h.sampleSize == sizeof(SampleV3);
+  for (uint8_t i = 0; ok && i < TIER_COUNT; i++) {
+    Tier& t = tiers[i];
+    ok = h.tier[i].head < t.capacity && h.tier[i].count <= t.capacity;
+    for (uint16_t j = 0; ok && j < t.capacity; j++) {
+      SampleV3 old;
+      ok = f.read(reinterpret_cast<uint8_t*>(&old), sizeof(old)) == sizeof(old);
+      memcpy(t.buf[j].t, old.t, sizeof(old.t));
+      memcpy(t.buf[j].h, old.h, sizeof(old.h));
+      t.buf[j].v = old.v;
+      memcpy(t.buf[j].f, old.f, sizeof(old.f));
+      t.buf[j].a = NO_DATA;
+    }
+    t.s = TierState{};
+    t.s.head = h.tier[i].head;
+    t.s.count = h.tier[i].count;
+    memcpy(t.s.sumT, h.tier[i].sumT, sizeof(t.s.sumT));
+    memcpy(t.s.sumH, h.tier[i].sumH, sizeof(t.s.sumH));
+    memcpy(t.s.n, h.tier[i].n, sizeof(t.s.n));
+    t.s.sumV = h.tier[i].sumV;
+    t.s.nV = h.tier[i].nV;
+    memcpy(t.s.sumF, h.tier[i].sumF, sizeof(t.s.sumF));
+    t.s.nF = h.tier[i].nF;
   }
   if (!ok) return false;
   minutes = h.minutes;
@@ -231,6 +300,7 @@ bool loadV2(File& f) {
       memcpy(t.buf[j].h, old.h, sizeof(old.h));
       t.buf[j].v = old.v;
       memset(t.buf[j].f, NO_FAN, sizeof(t.buf[j].f));
+      t.buf[j].a = NO_DATA;
     }
     t.s = TierState{};
     t.s.head = h.tier[i].head;
@@ -259,6 +329,7 @@ bool load(const char* path) {
   bool ok = f.read(reinterpret_cast<uint8_t*>(&start), sizeof(start)) == sizeof(start) && f.seek(0) &&
             start.magic == FILE_MAGIC;
   if (ok) ok = start.version == FILE_VERSION ? loadCurrent(f)
+                                      : start.version == 3 ? loadV3(f)
                                       : start.version == 2 ? loadV2(f)
                                       : start.version == 1 ? loadV1(f)
                                                            : false;
@@ -287,6 +358,7 @@ void fillGap() {
   }
   empty.v = 0;
   memset(empty.f, NO_FAN, sizeof(empty.f));
+  empty.a = NO_DATA;
   for (Tier& t : tiers) {
     const uint32_t missed = min<uint32_t>(gapS / t.intervalS, t.capacity);
     for (uint32_t i = 0; i < missed; i++) push(t, empty);
@@ -297,6 +369,8 @@ void sampleNow() {
   sensors::Reading readings[N];
   for (uint8_t i = 0; i < N; i++) readings[i] = sensors::get(i);
   const battery::Reading bat = battery::get();
+  float amps = 0;
+  const bool ampsOk = battery::takeMeanAmps(amps);
   constexpr fans::Bank BANKS[FANS] = {fans::Bank::Left, fans::Bank::Right, fans::Bank::Mix};
   uint8_t speeds[FANS];
   for (uint8_t i = 0; i < FANS; i++) speeds[i] = fans::isOn(BANKS[i]) ? fans::speed(BANKS[i]) : 0;
@@ -315,6 +389,10 @@ void sampleNow() {
     }
     for (uint8_t i = 0; i < FANS; i++) t.s.sumF[i] += speeds[i];
     t.s.nF++;
+    if (ampsOk) {
+      t.s.sumA += amps;
+      t.s.nA++;
+    }
     if (minutes % (t.intervalS / 60) != 0) continue;
 
     Sample sample;
@@ -335,6 +413,9 @@ void sampleNow() {
       t.s.sumF[i] = 0;
     }
     t.s.nF = 0;
+    sample.a = t.s.nA ? static_cast<int16_t>(lroundf(constrain(t.s.sumA / t.s.nA, -300.0f, 300.0f) * 100)) : NO_DATA;
+    t.s.sumA = 0;
+    t.s.nA = 0;
     push(t, sample);
   }
 }
@@ -433,7 +514,7 @@ size_t jsonSize(const String& range) {
   const Range* r = findRange(range);
   // A full row: "[" then "-12.3,100.0," per sensor, then "14.07," and
   // "100," per fan with the closing "],".
-  constexpr size_t ROW = 2 + N * 12 + 6 + FANS * 4 + 2;
+  constexpr size_t ROW = 2 + N * 12 + 6 + FANS * 4 + 8 + 2;
   return r ? 96 + r->points * ROW : 16;
 }
 
@@ -457,7 +538,8 @@ void writeJson(const String& range, Print& out) {
 
   // Rows run oldest to newest; each is [temp, humidity] per sensor, then the
   // battery voltage, then each fan's average speed (left, right, mixing; null
-  // where not recorded). The newest row is "age" seconds old and rows are
+  // where not recorded), then the battery current (A, + charging; null where
+  // not recorded). The newest row is "age" seconds old and rows are
   // "interval" seconds apart.
   out.printf("{\"interval\":%u,\"points\":%u,\"age\":%u,\"data\":[", t.intervalS, r->points, ageS);
   for (uint16_t i = 0; i < n; i++) {
@@ -481,6 +563,11 @@ void writeJson(const String& range, Print& out) {
       } else {
         out.printf(",%u", copy[i].f[s]);
       }
+    }
+    if (copy[i].a == NO_DATA) {
+      out.print(",null");
+    } else {
+      out.printf(",%.2f", copy[i].a / 100.0f);
     }
     out.print(']');
   }

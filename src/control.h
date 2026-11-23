@@ -44,11 +44,11 @@
 // bat_cut_v for a minute, the vent and mixing fans stay off until it is back
 // above bat_resume_v. Without a battery reading they stay off too.
 //
-// Mixing fans inside the kiln (below the baffle) draw about twice as much as
-// all the vent fans, so they only run on solar power: while the vent fans run,
-// starting once the battery reads at least mix_on_v (the panel charging), and
-// stopping when it stays below mix_off_v for a minute (then resting 10
-// minutes). The low-battery cutoff stops them too. They follow that only while
+// Mixing fans inside the kiln (below the baffle) draw about as much as all
+// the vent fans together (measured 1.7 A against 1.85 A), so they only run on
+// solar power: while the vent fans run, starting once the battery reads at
+// least mix_on_v (the panel charging), and stopping when it stays below
+// mix_off_v for a minute (then resting mix_rest, 10 minutes). The low-battery cutoff stops them too. They follow that only while
 // mix_auto is 1.
 //
 // Dew relief: condensation forms on a surface colder than the kiln air's dew
@@ -73,8 +73,11 @@
 // The mixing fans get their own loop, holding the battery at mix_spd_v (14.0 V)
 // between mix_spd_min and 100 %: they draw the most, so they give way first
 // when the sun weakens and the battery stops charging, and only speed up once
-// the vent banks are at full speed. Their start and stop voltages (mix_on_v,
-// mix_off_v) are unchanged. Outputs forced on keep the speed set with the fan
+// the vent banks are at full speed, and then no faster than mix_ramp (%/s), as
+// a quick step in their current drops the battery enough to set both loops
+// hunting. Their start and stop voltages (mix_on_v,
+// mix_off_v) are unchanged; after a battery stop they rest mix_rest seconds.
+// Their gains are mix_kp and mix_ki; the vent banks' are spd_kp and spd_ki. Outputs forced on keep the speed set with the fan
 // command.
 //
 // The decision is always worked out and logged. It only drives the fans while

@@ -80,10 +80,16 @@ VSYMBOLS = {
     "DIODE_V": ("D", "SS34", "Fast diode across the fan output, cathode (stripe) to OUT+"),
 }
 
+# Four-terminal shunt: current terminals left and right, sense screws below.
+SHUNT_PINS = {"1": (-8.89, 0, 0, "I+"), "2": (8.89, 0, 180, "I-"), "3": (-2.54, 5.08, 90, "S+"), "4": (2.54, 5.08, 90, "S-")}
+SHUNT_DESC = "Four-terminal current shunt: I+ and I- carry the current, S+ and S- are the sense screws"
+
 POWER = ["+3V3", "GND", "+12V_FAN", "+5V"]
 
 
 def body_size(sym):
+    if sym == "SHUNT":
+        return 12.7, 5.08
     _, _, left, right, _, w = SYMBOLS[sym]
     rows = max(len(left), len(right), 1)
     return w, rows * G + G
@@ -93,6 +99,8 @@ def pin_offsets(sym):
     """Pin end points relative to the symbol anchor, in schematic coordinates (y down)."""
     if sym in VSYMBOLS:
         return {"1": (0, -5.08, 270, "K"), "2": (0, 5.08, 90, "A")}
+    if sym == "SHUNT":
+        return dict(SHUNT_PINS)
     w, h = body_size(sym)
     _, _, left, right, _, _ = SYMBOLS[sym]
     out = {}
@@ -129,6 +137,18 @@ def lib_symbol(sym, prefix_lib=True):
             f'(pin passive line (at 0 5.08 270) (length 3.81) (name "K" {font()}) (number "1" {font()}))',
             f'(pin passive line (at 0 -5.08 90) (length 3.81) (name "A" {font()}) (number "2" {font()}))',
             ')', ')'])
+    if sym == "SHUNT":
+        pin_lines = [f'(pin passive line (at {x} {-y} {a}) (length 2.54) (name "{n}" {font()}) (number "{k}" {font()}))'
+                     for k, (x, y, a, n) in SHUNT_PINS.items()]
+        return "\n".join([
+            f'(symbol "{name}" (pin_names (offset 0.762) (hide yes)) (exclude_from_sim no) (in_bom yes) (on_board yes)',
+            f'(property "Reference" "RS" (at 0 6.35 0) {font()})',
+            f'(property "Value" "Shunt 20 A 75 mV" (at 0 3.81 0) {font()})',
+            f'(property "Footprint" "" (at 0 0 0) {font(hide=True)})',
+            f'(property "Datasheet" "" (at 0 0 0) {font(hide=True)})',
+            f'(property "Description" "{SHUNT_DESC}" (at 0 0 0) {font(hide=True)})',
+            f'(symbol "{sym}_0_1" (rectangle (start -6.35 2.54) (end 6.35 -2.54) (stroke (width 0.254) (type default)) (fill (type background))))',
+            f'(symbol "{sym}_1_1"', *pin_lines, ')', ')'])
     prefix, value, left, right, desc, _ = SYMBOLS[sym]
     w, h = body_size(sym)
     hide_names = all(n == "~" for _, n in left + right)
@@ -418,7 +438,7 @@ def build():
     s.junction((xl3, ytop3))
     s.junction((xlg, ytopg))
     s.box(TW - 60.96, ytopg - 7.62, TE + 66.04, pin("U6", "IN-")[1] + 15.24, "Board B: sensor hub (4 x 6 cm)")
-    s.text(TE + 2.54, pin("U6", "IN-")[1] + 10.16, "K2: VBS to battery + via a 1 A fuse (F3);\nIN+/IN- to the shunt, once fitted (remove the R100).")
+    s.text(TE + 2.54, pin("U6", "IN-")[1] + 10.16, "K2: VBS to battery + via a 1 A fuse (F3);\nIN+/IN- to the shunt RS1's sense screws, IN+ via F5\n(remove the INA226's R100).")
     s.text(TE + 40.64, ytopg + 3.81, "Cat 5 to each SHT40:\nblue 3V3, green/white GND,\norange SCL, brown SDA;\ngreen 3VO insulated.")
 
     s.expect_net("CH0SCL", ("U2", "SC0"), ("B2", "3"))
@@ -451,18 +471,32 @@ def build():
     bx = bat[0] + 10.16
     s.wire(pin("U8", "BAT-"), (pin("U8", "BAT-")[0] + 5.08, pin("U8", "BAT-")[1]))
     s.pwr("GND", (pin("U8", "BAT-")[0] + 5.08, pin("U8", "BAT-")[1]), 0)
-    # Battery, below the charger, on the same bus through the main fuse F4.
-    s.place_pin("BT1", "BATTERY", "+", bx - 25.4, y0 + 20.32)
-    s.place_pin("F4", "FUSE", "1", bx - 17.78, y0 + 20.32, "F4 15 A (main)")
+    # Battery, below the charger, on the same bus through the main fuse F4
+    # and the shunt RS1 (I+ on the battery side).
+    yb = y0 + 20.32
+    s.place_pin("RS1", "SHUNT", "I-", bx - 2.54, yb, "20 A 75 mV")
+    s.place_pin("F4", "FUSE", "2", pin("RS1", "I+")[0] - 2.54, yb, "F4 15 A (main)")
+    s.place_pin("BT1", "BATTERY", "+", pin("F4", "1")[0] - 2.54, yb)
     s.wire(pin("BT1", "+"), pin("F4", "1"))
-    s.wire(pin("BT1", "-"), (pin("BT1", "-")[0] + 5.08, pin("BT1", "-")[1]))
-    s.pwr("GND", (pin("BT1", "-")[0] + 5.08, pin("BT1", "-")[1]), 0)
+    s.wire(pin("F4", "2"), pin("RS1", "I+"))
+    bm = pin("BT1", "-")
+    s.wire(bm, (bm[0] + 2.54, bm[1]), (bm[0] + 2.54, bm[1] + 2.54))
+    s.pwr("GND", (bm[0] + 2.54, bm[1] + 2.54), 0)
+    # Shunt sense leads to K2 on board C, IN+ through F5 at the shunt end.
+    sp, sm = pin("RS1", "S+"), pin("RS1", "S-")
+    s.place_pin("F5", "FUSE", "2", sp[0] - 3.81, yb + 22.86, "F5 1 A (IN+ sense)")
+    s.wire(sp, (sp[0], yb + 22.86), pin("F5", "2"))
+    s.nc("F5", "1")
+    s.text(pin("F5", "1")[0] - 2.54, yb + 21.59, "lead to K2 pin 2 (IN+)")
+    s.wire(sm, (sm[0], yb + 33.02), (pin("F5", "1")[0], yb + 33.02))
+    s.noconnect.add((pin("F5", "1")[0], q(yb + 33.02)))
+    s.text(pin("F5", "1")[0] - 2.54, yb + 31.75, "lead to K2 pin 3 (IN-)")
     # Fuses off the battery + bus.
     fx = bx + 7.62
     s.place_pin("F1", "FUSE", "1", fx, y0 - 2.54, "F1 2 A (buck)")
     s.place_pin("F2", "FUSE", "1", fx, y0 + 30.48, "F2 10 A (fans)")
     s.place_pin("F3", "FUSE", "1", fx, y0 + 48.26, "F3 1 A (VBS)")
-    ends = [bat, pin("F4", "2"), pin("F1", "1"), pin("F2", "1"), pin("F3", "1")]
+    ends = [bat, pin("RS1", "I-"), pin("F1", "1"), pin("F2", "1"), pin("F3", "1")]
     s.lane(bx, ends)
     # Buck and the USB-C lead to the ESP32.
     s.place_pin("U9", "BUCK", "IN+", pin("F1", "2")[0] + 7.62, pin("F1", "2")[1])
@@ -537,7 +571,9 @@ def build():
     s.text(30.48, y0 + 76, "The buck, fuses and fan feed come from the battery bus,\nnot the charge controller's LOAD output.")
 
     s.expect_net("BATT", ("BT1", "+"), ("F4", "1"))
-    s.expect_net("BATP", ("U8", "BAT+"), ("F4", "2"), ("F1", "1"), ("F2", "1"), ("F3", "1"))
+    s.expect_net("SHUNTIN", ("F4", "2"), ("RS1", "I+"))
+    s.expect_net("BATP", ("U8", "BAT+"), ("RS1", "I-"), ("F1", "1"), ("F2", "1"), ("F3", "1"))
+    s.expect_net("SENSEP", ("RS1", "S+"), ("F5", "2"))
     s.expect_net("PVP", ("PV1", "+"), ("U8", "PV+"))
     s.expect_net("PVM", ("PV1", "-"), ("U8", "PV-"))
     s.expect_net("BUCKIN", ("F1", "2"), ("U9", "IN+"))
@@ -624,7 +660,7 @@ def write(s):
         f.write("\n".join(out) + "\n")
 
     lib = ['(kicad_symbol_lib (version 20231120) (generator "kiln_make_schematic") (generator_version "8.0")']
-    for sym in sorted(SYMBOLS) + sorted(VSYMBOLS):
+    for sym in sorted(SYMBOLS) + sorted(VSYMBOLS) + ["SHUNT"]:
         lib.append(lib_symbol(sym, prefix_lib=False))
     for name in POWER:
         lib.append(power_symbol(name, prefix_lib=False))

@@ -180,7 +180,7 @@ async function tick(){
     }
     const b=s.battery;
     $('bv').textContent=b.ok?b.v.toFixed(2)+' V':'–';$('bv').className=b.ok?'':'dim';
-    $('bn').textContent=s.control.batteryLow?(b.ok?'low, fans on auto held off':'not detected, fans on auto held off'):b.ok?'OK':'not detected';
+    $('bn').textContent=(s.control.batteryLow?(b.ok?'low, fans on auto held off':'not detected, fans on auto held off'):b.ok?'OK':'not detected')+(b.ok&&b.a!=null?' · '+(b.a>0?'+':'')+b.a.toFixed(2)+' A '+(b.a>0.05?'charging':b.a<-0.05?'discharging':'idle'):'')+(b.ok&&b.soc!=null?' · about '+Math.round(b.soc)+' % charged':'');
     $('bn').style.color=s.control.batteryLow?'var(--bad)':'';
     const x=s.box;
     $('xv').textContent=x.ok?x.t.toFixed(1)+' °C':'–';$('xv').className=x.ok?'':'dim';
@@ -237,7 +237,7 @@ $('fwgo').onclick=()=>{
 // colours. Water content and dew point (dashed, on the temperature panel)
 // are worked out here from temperature and humidity.
 const RANGES=[['1h','1 h',600],['6h','6 h',3600],['12h','12 h',7200],['24h','24 h',14400],['3d','3 d',43200],['7d','7 d',86400],['30d','30 d',432000]];
-const PANELS=[['Temperature (°C)',2],['Humidity (% RH)',5],['Water in air (g/m³)',1],['Battery (V)',0.5],['Fan speed (%)',100]];
+const PANELS=[['Temperature (°C)',2],['Humidity (% RH)',5],['Water in air (g/m³)',1],['Battery (V)',0.5],['Fan speed (%)',100],['Battery current (A, + charging)',1]];
 const FANS=[['Vent fans left','var(--s5)',false],['Vent fans right','var(--s5)',true],['Mixing fans','var(--s6)',false]];
 const NS='http://www.w3.org/2000/svg';
 const NAMES=['Outside','Kiln','Hotbox'];
@@ -259,18 +259,19 @@ function draw(){
   const val=(i,s,k)=>{if(ago(i)>span)return null;const r=d.data[i],t=r[s*2],rh=r[s*2+1];return k<2?r[s*2+k]:t==null||rh==null?null:k===2?water(t,rh):dew(t,rh);};
   const volt=i=>{if(ago(i)>span)return null;const v=d.data[i][6];return v==null?null:v;};
   const fan=(i,f)=>{if(ago(i)>span)return null;const v=d.data[i][7+f];return v==null?null:v;};
+  const amp=i=>{if(ago(i)>span)return null;const v=d.data[i][10];return v==null?null:v;};
   const active=[0,1,2].filter(s=>d.data.some((r,i)=>val(i,s,0)!=null));
-  // The battery and fan panels only show once there are readings for them in the period.
-  const hasV=d.data.some((r,i)=>volt(i)!=null),hasF=d.data.some((r,i)=>fan(i,0)!=null);
-  const panels=PANELS.filter((p,k)=>k<3||(k===3&&hasV)||(k===4&&hasF)),NP=panels.length,H=MT+NP*PH+(NP-1)*GAP+MB;
+  // The battery, current and fan panels only show once there are readings for them in the period.
+  const hasV=d.data.some((r,i)=>volt(i)!=null),hasF=d.data.some((r,i)=>fan(i,0)!=null),hasA=d.data.some((r,i)=>amp(i)!=null);
+  const panels=[0,1,2].concat(hasV?[3]:[],hasA?[5]:[],hasF?[4]:[]).map(k=>PANELS[k]),NP=panels.length,H=MT+NP*PH+(NP-1)*GAP+MB;
   // The lines in panel k, as [colour, value at row i, dashed]. The temperature
   // panel also carries each sensor's dew point, dashed in the same colour.
-  const lines=k=>k===4?FANS.map(([,col,dash],f)=>[col,i=>fan(i,f),dash]):k===3?[['var(--s4)',volt]]:active.map(s=>['var(--s'+(s+1)+')',i=>val(i,s,k)]).concat(
+  const lines=k=>k===5?[['var(--s4)',amp]]:k===4?FANS.map(([,col,dash],f)=>[col,i=>fan(i,f),dash]):k===3?[['var(--s4)',volt]]:active.map(s=>['var(--s'+(s+1)+')',i=>val(i,s,k)]).concat(
     k===0?active.map(s=>['var(--s'+(s+1)+')',i=>val(i,s,3),true]):[]);
   for(const s of active){const item=document.createElement('span'),sw=document.createElement('i');sw.style.background='var(--s'+(s+1)+')';item.append(sw,NAMES[s]);$('legend').appendChild(item);}
   if(active.length){const item=document.createElement('span'),sw=document.createElement('i');sw.className='dash';item.append(sw,'Dew point');$('legend').appendChild(item);}
   if(hasF)for(const [name,col,dash] of FANS){const item=document.createElement('span'),sw=document.createElement('i');if(dash){sw.className='dash';sw.style.borderTopColor=col;}else sw.style.background=col;item.append(sw,name);$('legend').appendChild(item);}
-  const svg=el('svg',{width:W,height:H,viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Temperature, humidity, water content, battery and fan speed history'},box);
+  const svg=el('svg',{width:W,height:H,viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Temperature, humidity, water content, battery voltage and current, and fan speed history'},box);
   // Time ticks on round local-time boundaries.
   const tz=new Date().getTimezoneOffset()*60000,t0=histAt-span*1000,xt=[];
   for(let t=Math.ceil((t0-tz)/(step*1000))*step*1000+tz;t<=histAt;t+=step*1000)xt.push(t);
@@ -301,7 +302,7 @@ function draw(){
       if(p)el('path',dash?{d:p,class:'ln',stroke:col,'stroke-width':1.25,'stroke-dasharray':'4 4','stroke-linecap':'butt','stroke-opacity':0.75}:{d:p,class:'ln',stroke:col},svg);
     }
   });
-  if(!active.length&&!hasV&&!hasF)return;
+  if(!active.length&&!hasV&&!hasF&&!hasA)return;
   // Hover: crosshair through every panel, a marker on each line and a tooltip.
   const hov=el('g',{},svg),tip=document.createElement('div');
   tip.className='tip';tip.hidden=true;box.appendChild(tip);
@@ -324,10 +325,11 @@ function draw(){
       row.append(sw,NAMES[s]+': '+(a==null?'no reading':a.toFixed(1)+' °C, '+b.toFixed(0)+' % RH, '+c.toFixed(1)+' g/m³, dew point '+val(i,s,3).toFixed(1)+' °C'));
       tip.appendChild(row);
     }
-    if(hasV){
+    if(hasV||hasA){
       const row=document.createElement('div'),sw=document.createElement('i'),v=volt(i);
       sw.style.background='var(--s4)';
-      row.append(sw,'Battery: '+(v==null?'no reading':v.toFixed(2)+' V'));
+      const a=amp(i);
+      row.append(sw,'Battery: '+(v==null?'no reading':v.toFixed(2)+' V')+(a==null?'':', '+(a>0?'+':'')+a.toFixed(2)+' A'));
       tip.appendChild(row);
     }
     if(hasF){

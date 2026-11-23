@@ -49,7 +49,7 @@ connectors:
     type: Battery monitor
     subtype: INA226, 0x40, second bus
     pinlabels: [VCC, GND, SCL, SDA, VBS, IN+, IN-]
-    notes: IN+ / IN- wait for the shunt
+    notes: IN+ / IN- to the shunt RS1 sense screws (IN+ via 1 A fuse F5); remove the R100
 
   DHT22:
     type: DHT22 module

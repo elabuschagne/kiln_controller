@@ -58,7 +58,7 @@ Multiplexer to ESP32: VIN to 3V3, GND to GND, SDA to GPIO 21, SCL to GPIO 22.
 
 ## Battery monitor (INA226)
 
-On the second I2C bus, address 0x40 (A0/A1 pads as supplied). Voltage only for now.
+On the second I2C bus, address 0x40 (A0/A1 pads as supplied). Battery voltage on VBS and battery current from the shunt RS1 on IN+/IN−. Remove the breakout's R100.
 
 | INA226 pin | Goes to |
 |---|---|
@@ -68,7 +68,8 @@ On the second I2C bus, address 0x40 (A0/A1 pads as supplied). Voltage only for n
 | SDA | GPIO 13 |
 | VBS | Battery +, through a 1 A fuse near the battery |
 | ALE | Not connected |
-| In+ / In− | Not connected until the shunt is wired for current |
+| In+ | RS1 sense screw on the battery side (pin 3), through the 1 A fuse F5 at the shunt end |
+| In− | RS1 sense screw on the bus side (pin 4) |
 
 ## DHT22 sensor (electronics box)
 
@@ -122,7 +123,7 @@ Board C (3 × 7 cm, can be cut after column U): the INA226, mounted near the bat
 | Header | Pins | Goes to |
 |---|---|---|
 | K1 | 3V3, GND, SCL, SDA | A7; INA226 |
-| K2 | VBS, IN+, IN− | VBS to battery + through F3 (1 A); IN+/IN− to the shunt once fitted, with a 1 A inline fuse in IN+ at the shunt end (the INA226's small pins, not its big current holes) |
+| K2 | VBS, IN+, IN− | VBS to battery + through F3 (1 A); IN+/IN− to the shunt RS1's sense screws, with the 1 A inline fuse F5 in IN+ at the shunt end (the INA226's small pins, not its big current holes) |
 
 Sensor Cat 5 at the plug: blue to 3V3, green/white to GND, orange to SCL, brown to SDA; green (3VO) cut back and insulated. Unused multiplexer pins (RST, A0-A2, SC3-SD7) and the INA226's ALE stay unconnected.
 

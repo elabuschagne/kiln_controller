@@ -21,9 +21,6 @@ constexpr uint32_t BAT_LOW_HOLD_MS = 60000;
 constexpr float BAT_MIN_RESUME_GAP = 0.1f;  // V above bat_cut_v, if bat_resume_v is set lower
 // At or above this the panel is covering the load and charging the battery.
 constexpr float CHARGING_V = 13.0f;
-// After the battery stops the mixing fans they stay off at least this long,
-// so a weak sun does not switch them on and off every minute.
-constexpr uint32_t MIX_REST_MS = 10 * 60 * 1000;
 
 const char* const BANK_NAMES[] = {"left bank", "right bank", "mixing fans"};
 
@@ -369,7 +366,7 @@ void evaluateMix() {
   const uint32_t now = millis();
   const bool venting = fans::isOn(fans::Bank::Left) || fans::isOn(fans::Bank::Right);
   const battery::Reading bat = battery::get();
-  if (!mixRested && now - mixStopMs >= MIX_REST_MS) mixRested = true;
+  if (!mixRested && now - mixStopMs >= params::get(params::MixRest) * 1000) mixRested = true;
 
   bool want = st.mixWant;
   const char* why = nullptr;
@@ -416,8 +413,11 @@ bool onAuto(fans::Bank bank) { return modes[static_cast<int>(bank)] == control::
 // One step of a speed loop. Velocity form: each step adds the change of the
 // error times spd_kp plus the error times spd_ki, then clamps, so nothing
 // winds up while the speed sits at a limit. While its outputs are off the
-// loop waits at the floor, where the next run starts.
-uint8_t stepSpeed(SpeedLoop& l, bool running, const battery::Reading& bat, float target, float floor) {
+// loop waits at the floor, where the next run starts. kp and ki are the gains;
+// maxRise (%/s, 0 for no limit) caps how fast the speed may go up, going down
+// is never limited.
+uint8_t stepSpeed(SpeedLoop& l, bool running, const battery::Reading& bat, float target, float floor,
+                  float kp, float ki, float maxRise) {
   if (!running) {
     l.speed = floor;
     l.running = false;
@@ -426,8 +426,9 @@ uint8_t stepSpeed(SpeedLoop& l, bool running, const battery::Reading& bat, float
     const float err = bat.volts - target;
     if (!l.running) l.err = err;  // no proportional jump at the start
     l.running = true;
-    l.speed += params::get(params::SpdKp) * (err - l.err) +
-               params::get(params::SpdKi) * err * (EVAL_INTERVAL_MS / 1000.0f);
+    float change = kp * (err - l.err) + ki * err * (EVAL_INTERVAL_MS / 1000.0f);
+    if (maxRise > 0) change = min(change, maxRise * (EVAL_INTERVAL_MS / 1000.0f));
+    l.speed += change;
     l.err = err;
     l.speed = constrain(l.speed, floor, 100.0f);
   }
@@ -468,12 +469,14 @@ void evaluateSpeed() {
 
   const bool venting = (onAuto(fans::Bank::Left) && fans::isOn(fans::Bank::Left)) ||
                        (onAuto(fans::Bank::Right) && fans::isOn(fans::Bank::Right));
-  st.ventSpeed = stepSpeed(ventLoop, venting, bat, params::get(params::SpdV), minSpeed);
+  st.ventSpeed = stepSpeed(ventLoop, venting, bat, params::get(params::SpdV), minSpeed,
+                            params::get(params::SpdKp), params::get(params::SpdKi), 0);
   for (fans::Bank b : {fans::Bank::Left, fans::Bank::Right}) {
     if (onAuto(b)) fans::setSpeed(b, st.ventSpeed, true);
   }
   const bool mixing = onAuto(fans::Bank::Mix) && fans::isOn(fans::Bank::Mix);
-  st.mixSpeed = stepSpeed(mixLoop, mixing, bat, params::get(params::MixSpdV), params::get(params::MixSpdMin));
+  st.mixSpeed = stepSpeed(mixLoop, mixing, bat, params::get(params::MixSpdV), params::get(params::MixSpdMin),
+                           params::get(params::MixKp), params::get(params::MixKi), params::get(params::MixRamp));
   if (onAuto(fans::Bank::Mix)) fans::setSpeed(fans::Bank::Mix, st.mixSpeed, true);
 }
 

@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "0.28.2"
+#define FW_VERSION "0.32.0"
 
 // ---- Pins ----
 // Reserved for later: battery/solar ADC 34/35, tach mux select 16-19,
@@ -32,6 +32,11 @@ constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 20000;  // offline this long counts
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;   // background retries during an outage
 // The setup AP is up after every restart and during an outage. It goes down
 // once the saved WiFi has been connected without a break for this long.
+// Local time, for the night radio schedule (POSIX TZ: Atlantic, with daylight saving).
+constexpr const char* TIME_ZONE = "AST4ADT,M3.2.0,M11.1.0";
+// Night radio schedule: how long the radio stays up after joining before it
+// may go off again, so the readings reach Home Assistant and commands get in.
+constexpr uint32_t RADIO_AWAKE_MS = 2 * 60 * 1000;
 constexpr uint32_t AP_LINGER_MS = 10 * 60 * 1000;
 
 // ---- Reset button ----

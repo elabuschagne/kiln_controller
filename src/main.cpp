@@ -16,6 +16,18 @@
 #include "settings.h"
 #include "web.h"
 
+// Sets the processor clock from cpu_mhz when it changed: 80, 160 or 240 MHz
+// (80 is the lowest that keeps WiFi running).
+void applyCpuClock() {
+  static uint32_t applied = 0;
+  const float v = params::get(params::CpuMhz);
+  const uint32_t want = v < 120 ? 80 : v < 200 ? 160 : 240;
+  if (want == applied) return;
+  if (getCpuFrequencyMhz() != want) setCpuFrequencyMhz(want);
+  if (applied) klog("[kiln] processor clock %u MHz", (unsigned)want);
+  applied = want;
+}
+
 void setup() {
   // Fans off before anything else. The parameters say how the outputs are driven.
   params::begin();
@@ -39,6 +51,8 @@ void setup() {
   net::begin();
   mqtt::begin();
   web::begin();
+  applyCpuClock();
+  klog("[kiln] processor clock %u MHz", (unsigned)getCpuFrequencyMhz());
 }
 
 void loop() {
@@ -53,6 +67,7 @@ void loop() {
   history::loop();
   logbuf::loop();
   mqtt::loop();
+  applyCpuClock();
 
   if (web::restartDue()) {
     history::save();

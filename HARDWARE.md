@@ -19,7 +19,8 @@ Everything the kiln controller uses, what is installed and what is still to come
 | Microcontroller | ESP32 dev board (ESP32-D0WD-V3, 4 MB flash, `esp32dev`), USB-C | Bought as a two-pack; one spare. On the bench USB port COM3; at the kiln reachable as `kiln.local` / 192.168.2.131 |
 | Power supply | 12 V → 5 V buck converter with a USB-C plug into the ESP32 | Bought as a two-pack; one spare. Fed from the battery side through a fuse, not the charge controller's load output, so the ESP32 stays up when the controller disconnects the load |
 | I2C multiplexer | TCA9548A breakout | Address 0x70 on GPIO 21/22. Channels 0–2 carry sensors 1–3; RST and A0–A2 unconnected |
-| Battery monitor | INA226 breakout (generic, pins In+, In−, VBS, ALE, SCL, SDA, GND, VCC) | Address 0x40 on the second I2C bus (GPIO 13/14). Voltage only for now (VBS to the main power bus through a 1 A fuse). Ships with an **R100** shunt, which reads only up to about 0.8 A; see Planned |
+| Battery monitor | INA226 breakout (generic, pins In+, In−, VBS, ALE, SCL, SDA, GND, VCC) | Address 0x40 on the second I2C bus (GPIO 13/14). Voltage on VBS (to the main power bus through a 1 A fuse) and battery current from the external shunt on IN+/IN−. Ships with an **R100** shunt, which must be removed: left on, it sits across the sense leads and the reading comes out far too low |
+| Battery shunt | 20 A / 75 mV (3.75 mΩ), RS1 | In the battery + lead between the main fuse F4 and the bus, IN+ (through a 1 A fuse) on the battery side. Firmware 0.29.0 and later read it (`shunt_mohm`, `shunt_flip`, `cal amps`). Checked on the bench at 0.9 A against a bench supply and a multimeter |
 
 ## Sensors
 
@@ -44,7 +45,7 @@ Sensors in direct sun or touching the bitumen read far above the air temperature
 | Part | Model | Qty | Notes |
 |---|---|---|---|
 | Vent fans | 120 × 120 × 25 mm 12 V 3-pin PC case fans, hydro bearing: rated 0.12 A ±10 %, 1200 RPM ±10 %, 43.28 CFM (73.5 m³/h) free air, 24.18 dBA, operating 10.8–13.2 V, starting 7 V max, 40,000 h life | 12 | All twelve: about 1.44 A (17 W) and at most 880 m³/h in free air, less against the hotbox and outlet restriction. While the battery is held at about 14 V during charging they run above their 13.2 V maximum. Two banks, left (GPIO 26) and right (GPIO 25), six fans each, wired in parallel. They push outside air into the hotbox, then the kiln; the kiln air leaves through a chimney duct to a high outlet vent. Tach wires unconnected for now |
-| Mixing fans | 2 × 12 V water-cooling case fans, about 1.5 A each | Fitted below the baffle | Output on GPIO 32. About 3 A (36 W) together, twice all twelve vent fans, so they run only with the vent fans and only on solar power (`mix_on_v` / `mix_off_v`). `mix_auto` off by default |
+| Mixing fans | 2 × 12 V water-cooling case fans, labelled about 1.5 A each, measured 0.84 A each at 12 V | Fitted below the baffle | Output on GPIO 32. Measured 1.7 A together at 100 %, about the same as all twelve vent fans (1.85 A), so they run only with the vent fans and only on solar power (`mix_on_v` / `mix_off_v`). `mix_auto` off by default |
 | Switching, temporary | 8-channel 5 V relay board with optocouplers, Songle SRD-05VDC-SL-C relays (pins VCC, GND, IN1–IN8) | 1 | IN1 left bank, IN2 right bank. Switches on when the input is pulled high (`fan_low_trig` 0). Powered from the ESP32's 5V pin; 5 V coils, so never 12 V |
 | Switching, final | MOSFET switch modules, trigger high = on | 4 bought, on the way | Replace the relay board: left bank, right bank, mixing fans, one spare |
 
@@ -69,7 +70,6 @@ Sensors in direct sun or touching the bitumen read far above the air temperature
 
 | Part | Purpose | Notes |
 |---|---|---|
-| Shunt for the battery INA226 | Battery current: charge in, load out, state of charge | Replace the R100 with an R010 (about 8 A full scale), or use an external shunt (for example 20 A / 75 mV) in the battery + lead with In+ on the battery side and In− on the bus side. The panel gives at most 4.9 A and the fans draw roughly 2–3 A, so either covers it. The firmware will need the shunt value |
 | Second INA226 (optional) | Panel or fan current | Needs a different address (bridge A0: 0x41). The panel's 25.2 V Voc is within the INA226's 36 V limit. Check which wire the Renogy controller switches before measuring on the panel side |
 | Second outlet vent, with a gravity backdraft flap | More airflow; no heat loss through the chimney at night | Draws from low in the kiln, away from where the air comes in |
 | Dead-fan detection (optional) | Fan tach monitoring | CD74HC4067 16-channel analogue multiplexer (select GPIO 16–19, signal GPIO 27), one 1N4148 per tach wire, one 10 kΩ pull-up |

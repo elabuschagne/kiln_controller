@@ -76,6 +76,21 @@ const Control NUMBERS[] = {
     {params::SpdMin, "Fan speed at cutoff", 5, "mdi:speedometer-slow"},
     {params::MixSpdV, "Mixing fans target voltage", 0.05f, "mdi:battery-charging-high"},
     {params::MixSpdMin, "Mixing fans lowest speed", 5, "mdi:speedometer-slow"},
+    {params::SpdKp, "Vent fans speed P gain", 1, "mdi:tune-variant"},
+    {params::SpdKi, "Vent fans speed I gain", 0.05f, "mdi:tune-variant"},
+    {params::MixKp, "Mixing fans speed P gain", 1, "mdi:tune-variant"},
+    {params::MixKi, "Mixing fans speed I gain", 0.05f, "mdi:tune-variant"},
+    {params::MixRamp, "Mixing fans speed-up rate", 0.05f, "mdi:chart-line-variant"},
+    {params::MixRest, "Mixing fans rest after battery stop", 60, "mdi:timer-pause-outline"},
+    {params::WifiSleep, "WiFi power save", 1, "mdi:wifi-cog"},
+    {params::CpuMhz, "Processor clock", 80, "mdi:cpu-32-bit"},
+    {params::BatAh, "Battery capacity", 0.5f, "mdi:battery-high"},
+    {params::BatEff, "Battery charge efficiency", 0.01f, "mdi:battery-sync-outline"},
+    {params::NightRadio, "Night radio schedule", 1, "mdi:wifi-off"},
+    {params::NightFromH, "Night radio from (hour)", 1, "mdi:clock-start"},
+    {params::NightToH, "Night radio until (hour)", 1, "mdi:clock-end"},
+    {params::RadioOffMin, "Night radio off time", 5, "mdi:timer-outline"},
+    {params::RadioSoc, "Night radio below charge", 5, "mdi:battery-50"},
     {params::FanMinRun, "Minimum run time", 60, "mdi:timer-play-outline"},
     {params::FanMinRest, "Minimum rest time", 60, "mdi:timer-pause-outline"},
     {params::DewMargin, "Condensation margin", 0.5f, "mdi:water-thermometer"},
@@ -194,6 +209,15 @@ void announceAll() {
   announce("sensor", "battery_voltage", "Battery voltage",
            String(",\"device_class\":\"voltage\",\"unit_of_measurement\":\"V\",\"suggested_display_precision\":2") +
                measurement);
+  announce("sensor", "battery_resistance", "Battery path resistance",
+           String(",\"unit_of_measurement\":\"mΩ\",\"icon\":\"mdi:omega\",\"suggested_display_precision\":0") +
+               measurement);
+  announce("sensor", "battery_charge", "Battery charge (estimate)",
+           String(",\"device_class\":\"battery\",\"unit_of_measurement\":\"%\",\"suggested_display_precision\":0") +
+               measurement);
+  announce("sensor", "battery_current", "Battery current",
+           String(",\"device_class\":\"current\",\"unit_of_measurement\":\"A\",\"suggested_display_precision\":2") +
+               measurement);
 
   const char* running = ",\"device_class\":\"running\"";
   announce("binary_sensor", "fan_left", "Vent fans left", running);
@@ -305,6 +329,9 @@ void publishState() {
   p += "\"box_humidity\":" + json(box.ok ? box.humidity : NAN, 1) + ",";
   const battery::Reading bat = battery::get();
   p += "\"battery_voltage\":" + json(bat.ok ? bat.volts : NAN, 3) + ",";
+  p += "\"battery_current\":" + json(bat.ok ? bat.amps : NAN, 3) + ",";
+  p += "\"battery_charge\":" + json(bat.soc, 1) + ",";
+  p += "\"battery_resistance\":" + json(bat.ok && bat.ohms > 0 ? bat.ohms * 1000 : NAN, 0) + ",";
   p += "\"fan_left\":" + String(onOff(fans::isOn(fans::Bank::Left)));
   p += ",\"fan_right\":" + String(onOff(fans::isOn(fans::Bank::Right)));
   p += ",\"fan_mix\":" + String(onOff(fans::isOn(fans::Bank::Mix)));
@@ -489,6 +516,12 @@ void loop() {
     return;
   }
   if (net::state() != net::State::Connected) {
+    if (net::state() == net::State::RadioOff && client.connected()) {
+      // Night radio schedule: fresh readings, then a clean disconnect, so Home
+      // Assistant keeps the last values instead of marking the kiln unavailable.
+      publishState();
+      client.disconnect();
+    }
     if (st != State::Waiting) setState(State::Waiting, "not on WiFi");
     return;
   }

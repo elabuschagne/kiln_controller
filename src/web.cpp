@@ -90,7 +90,11 @@ void handleStatus(AsyncWebServerRequest* request) {
   j += box.ok ? ",\"box\":{\"ok\":true,\"t\":" + String(box.tempC, 1) + ",\"rh\":" + String(box.humidity, 1) + "}"
               : String(",\"box\":{\"ok\":false}");
   const battery::Reading bat = battery::get();
-  j += bat.ok ? ",\"battery\":{\"ok\":true,\"v\":" + String(bat.volts, 2) + "}" : String(",\"battery\":{\"ok\":false}");
+  j += bat.ok ? ",\"battery\":{\"ok\":true,\"v\":" + String(bat.volts, 2) + ",\"a\":" + String(bat.amps, 3) +
+                    ",\"shuntMv\":" + String(bat.shuntMv, 4) +
+                    ",\"ohms\":" + String(bat.ohms, 3) +
+                    (isnan(bat.soc) ? String("") : ",\"soc\":" + String(bat.soc, 1)) +
+                    ",\"restH\":" + String(bat.restHours, 2) + "}" : String(",\"battery\":{\"ok\":false}");
   j += ",\"fans\":{\"left\":";
   j += fans::isOn(fans::Bank::Left) ? "true" : "false";
   j += ",\"right\":";

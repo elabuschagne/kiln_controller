@@ -1,5 +1,6 @@
 #include "console.h"
 
+#include "battery.h"
 #include "control.h"
 #include "fans.h"
 #include "history.h"
@@ -68,6 +69,7 @@ void execute(String line) {
     klog("get                            list the tuning parameters");
     klog("set <name> <value>             change a tuning parameter");
     klog("unset <name|all>               put a tuning parameter back to its default");
+    klog("cal amps <A>                   set shunt_mohm so the current now reads <A> (from a meter)");
     klog("save                           write history to flash now");
     klog("history trim                   drop history from before the first battery reading");
     klog("wifi outage                    pretend the WiFi is gone until restart");
@@ -81,6 +83,16 @@ void execute(String line) {
     params::logAll();
   } else if (words[0] == "set") {
     params::set(words[1], words[2]);
+  } else if (words[0] == "cal" && words[1] == "amps") {
+    const battery::Reading bat = battery::get();
+    const float amps = fabsf(words[2].toFloat());
+    if (!bat.ok || amps < 0.01f || fabsf(bat.shuntMv) < 0.01f) {
+      klog("cal amps: need a battery reading, a current of at least 0.01 A and at least 0.01 mV across the shunt (now %.4f mV)",
+           bat.shuntMv);
+    } else {
+      klog("cal amps: shunt %.4f mV at %.3f A", bat.shuntMv, amps);
+      params::set("shunt_mohm", String(fabsf(bat.shuntMv) / amps, 3));
+    }
   } else if (words[0] == "unset") {
     params::unset(words[1]);
   } else if (words[0] == "wifi" && words[1] == "outage") {

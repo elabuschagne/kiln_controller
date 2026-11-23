@@ -3521,6 +3521,20 @@
 			)
 			(embedded_fonts no)
 		)
+(symbol "kiln:SHUNT" (pin_names (offset 0.762) (hide yes)) (exclude_from_sim no) (in_bom yes) (on_board yes)
+(property "Reference" "RS" (at 0 6.35 0) (effects (font (size 1.27 1.27))))
+(property "Value" "Shunt 20 A 75 mV" (at 0 3.81 0) (effects (font (size 1.27 1.27))))
+(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(property "Description" "Four-terminal current shunt: I+ and I- carry the current, S+ and S- are the sense screws" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(symbol "SHUNT_0_1" (rectangle (start -6.35 2.54) (end 6.35 -2.54) (stroke (width 0.254) (type default)) (fill (type background))))
+(symbol "SHUNT_1_1"
+(pin passive line (at -8.89 0 0) (length 2.54) (name "I+" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
+(pin passive line (at 8.89 0 180) (length 2.54) (name "I-" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27)))))
+(pin passive line (at -2.54 -5.08 90) (length 2.54) (name "S+" (effects (font (size 1.27 1.27)))) (number "3" (effects (font (size 1.27 1.27)))))
+(pin passive line (at 2.54 -5.08 90) (length 2.54) (name "S-" (effects (font (size 1.27 1.27)))) (number "4" (effects (font (size 1.27 1.27)))))
+)
+)
 	)
 	(rectangle
 		(start 246.38 17.78)
@@ -3669,7 +3683,7 @@
 		)
 		(uuid "f8337047-af2d-48f0-bd54-1ff61ec67cc8")
 	)
-	(text "K2: VBS to battery + via a 1 A fuse (F3);\nIN+/IN- to the shunt, once fitted (remove the R100)."
+	(text "K2: VBS to battery + via a 1 A fuse (F3);\nIN+/IN- to the shunt RS1's sense screws, IN+ via F5\n(remove the INA226's R100)."
 		(exclude_from_sim no)
 		(at 330.2 106.68 0)
 		(effects
@@ -5012,16 +5026,6 @@
 	)
 	(wire
 		(pts
-			(xy 52.07 195.58) (xy 57.15 195.58)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8d9b66d8-7374-41f3-b091-a752e2f2f932")
-	)
-	(wire
-		(pts
 			(xy 195.58 205.74) (xy 190.5 205.74)
 		)
 		(stroke
@@ -5079,16 +5083,6 @@
 			(type default)
 		)
 		(uuid "91afe583-1c1a-4616-abc3-694f425d02ad")
-	)
-	(wire
-		(pts
-			(xy 52.07 193.04) (xy 59.69 193.04)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "91feffea-0bb1-40e9-95bf-229e3b05938e")
 	)
 	(wire
 		(pts
@@ -10251,7 +10245,7 @@
 	)
 	(symbol
 		(lib_id "kiln:BATTERY")
-		(at 45.72 194.31 0)
+		(at 33.02 194.31 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10261,7 +10255,7 @@
 		(dnp no)
 		(uuid "fa452555-4cab-4c7b-99b8-cbca9a681c87")
 		(property "Reference" "BT1"
-			(at 45.72 189.23 0)
+			(at 33.02 189.23 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10271,7 +10265,7 @@
 			)
 		)
 		(property "Value" "12 V 12 Ah AGM"
-			(at 45.72 199.39 0)
+			(at 31.75 199.39 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10281,7 +10275,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 45.72 194.31 0)
+			(at 33.02 194.31 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10292,7 +10286,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 45.72 194.31 0)
+			(at 33.02 194.31 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10303,7 +10297,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 45.72 194.31 0)
+			(at 33.02 194.31 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10329,7 +10323,7 @@
 	)
 	(symbol
 		(lib_id "kiln:GND")
-		(at 57.15 195.58 0)
+		(at 41.91 198.12 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10339,7 +10333,7 @@
 		(dnp no)
 		(uuid "fcd836c1-1c24-477c-80a9-4a133e225954")
 		(property "Reference" "#PWR006"
-			(at 57.15 195.58 0)
+			(at 41.91 198.12 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10350,7 +10344,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 57.15 199.39 0)
+			(at 41.91 201.93 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10360,7 +10354,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 57.15 195.58 0)
+			(at 41.91 198.12 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10371,7 +10365,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 57.15 195.58 0)
+			(at 41.91 198.12 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10382,7 +10376,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 57.15 195.58 0)
+			(at 41.91 198.12 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10628,19 +10622,9 @@
 		(color 0 0 0 0)
 		(uuid "27a8a494-e17b-41f4-9050-3632535da642")
 	)
-	(wire
-		(pts
-			(xy 72.39 193.04) (xy 77.47 193.04)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "27ed0370-38f2-432e-89a1-ca7302868f85")
-	)
 		(symbol
 		(lib_id "kiln:FUSE")
-		(at 66.04 193.04 0)
+		(at 48.26 193.04 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10650,7 +10634,7 @@
 		(dnp no)
 		(uuid "608dced5-46c7-4b96-ba2a-0448aa10f97e")
 		(property "Reference" "F4"
-			(at 66.04 186.69 0)
+			(at 48.26 186.69 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10660,6 +10644,204 @@
 			)
 		)
 		(property "Value" "F4 15 A (main)"
+			(at 48.26 189.23 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 48.26 193.04 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 48.26 193.04 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 48.26 193.04 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "2ae3424b-48a7-4d74-b67f-c7b19c4df376")
+		)
+		(pin "2"
+			(uuid "5ae5e752-73d9-40c0-87c1-7b106cdee0ee")
+		)
+		(instances
+			(project "kiln"
+				(path "/6b2f1c3e-4d5a-4e6f-8a9b-0c1d2e3f4a5b"
+					(reference "F4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 39.37 195.58) (xy 41.91 195.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "754f1d12-c062-4119-99c8-2414a4bdfeec")
+	)
+	(wire
+		(pts
+			(xy 41.91 195.58) (xy 41.91 198.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "40741cc1-2add-42e6-90b6-5f19c19ed39e")
+	)
+	(wire
+		(pts
+			(xy 39.37 193.04) (xy 41.91 193.04)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f16ea86a-5afb-420b-b2b6-f19f53e1ceb3")
+	)
+	(wire
+		(pts
+			(xy 54.61 193.04) (xy 57.15 193.04)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "aab0d7f5-affe-4ec7-b6fb-45fa42b6c8ce")
+	)
+	(wire
+		(pts
+			(xy 74.93 193.04) (xy 77.47 193.04)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "89ff10d4-142c-4a35-b95b-a4d1ed6c005a")
+	)
+	(wire
+		(pts
+			(xy 63.5 198.12) (xy 63.5 215.9)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "56327077-8c85-4189-83fc-49dca9457034")
+	)
+	(wire
+		(pts
+			(xy 63.5 215.9) (xy 59.69 215.9)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8ba6d875-7169-4612-9f02-0713ca60f15d")
+	)
+	(no_connect
+		(at 46.99 215.9)
+		(uuid "cf558885-dcc1-4446-9cbc-95e59b90032e")
+	)
+	(text "lead to K2 pin 2 (IN+)"
+		(exclude_from_sim no)
+		(at 44.45 214.63 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "a41f7604-07b2-4c63-b9fc-c73bbb8135e4")
+	)
+	(wire
+		(pts
+			(xy 68.58 198.12) (xy 68.58 226.06)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d2e5f810-fdad-4938-b276-617d43fda6d4")
+	)
+	(wire
+		(pts
+			(xy 68.58 226.06) (xy 46.99 226.06)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2019e8c1-eec2-4be2-80ad-ecd637f8b2de")
+	)
+	(no_connect
+		(at 46.99 226.06)
+		(uuid "c162a8ee-d1ca-407f-9ac2-308b22fa8926")
+	)
+	(text "lead to K2 pin 3 (IN-)"
+		(exclude_from_sim no)
+		(at 44.45 224.79 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "a8163e4b-a0f6-4d6b-862c-161dae8c7997")
+	)
+	(symbol
+		(lib_id "kiln:SHUNT")
+		(at 66.04 193.04 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "32ad2956-1488-47e0-a07a-a065a46ba43e")
+		(property "Reference" "RS1"
+			(at 66.04 186.69 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "20 A 75 mV"
 			(at 66.04 189.23 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10693,6 +10875,7 @@
 		)
 		(property "Description" ""
 			(at 66.04 193.04 0)
+			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10702,15 +10885,100 @@
 			)
 		)
 		(pin "1"
-			(uuid "2ae3424b-48a7-4d74-b67f-c7b19c4df376")
+			(uuid "30f0f67d-f0fd-4cf9-8e95-1b95961fdfe9")
 		)
 		(pin "2"
-			(uuid "5ae5e752-73d9-40c0-87c1-7b106cdee0ee")
+			(uuid "aa77f2ce-0bea-49d9-a942-10cd595ab1d9")
+		)
+		(pin "3"
+			(uuid "c4f8ca33-1af6-4a63-99e5-1f9774b9fdd8")
+		)
+		(pin "4"
+			(uuid "b295dde9-6873-4ce6-9f12-abe66998d327")
 		)
 		(instances
 			(project "kiln"
 				(path "/6b2f1c3e-4d5a-4e6f-8a9b-0c1d2e3f4a5b"
-					(reference "F4")
+					(reference "RS1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "kiln:FUSE")
+		(at 53.34 215.9 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "c99ab8af-d452-409f-91c0-9e43090f24bc")
+		(property "Reference" "F5"
+			(at 53.34 212.09 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "F5 1 A (IN+ sense)"
+			(at 53.34 219.71 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 53.34 215.9 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 53.34 215.9 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 53.34 215.9 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "25df481d-e910-47e7-8e38-518e700b00a4")
+		)
+		(pin "2"
+			(uuid "b1b3223e-9db7-46a9-bc4c-5c10bff2d2d3")
+		)
+		(instances
+			(project "kiln"
+				(path "/6b2f1c3e-4d5a-4e6f-8a9b-0c1d2e3f4a5b"
+					(reference "F5")
 					(unit 1)
 				)
 			)

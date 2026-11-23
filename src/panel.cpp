@@ -61,6 +61,9 @@ void loop() {
       case net::State::Connected:
         on = (now % 3000) < 60;
         break;
+      case net::State::RadioOff:
+      case net::State::Waking:
+        break;
     }
   }
   digitalWrite(PIN_LED, on);
