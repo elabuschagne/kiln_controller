@@ -1,0 +1,8 @@
+(version 1)
+
+# Every ground pad is joined by a routed ground track (route_carrier.py routes
+# ground as tracks), so a plane needs no spokes into a pad where tracks crowd
+# them out: the pad is still connected, and by the plane on the other side.
+(rule "ground spokes"
+  (condition "A.NetName == '/GND'")
+  (constraint min_resolved_spokes 0))
