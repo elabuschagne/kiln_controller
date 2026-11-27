@@ -38,7 +38,10 @@ struct Reading {
 //     moves the count 30 % of the way to it.
 // Each pull is logged with the difference, and between two rest points far
 // enough apart the capacity they imply is logged too. The value is kept in
-// flash every 30 minutes so a restart does not lose it.
+// flash every 30 minutes so a restart does not lose it, with the clock time:
+// after more than an hour without power (the battery out, charged elsewhere or
+// flat) the saved value is replaced by the resting voltage at start-up, or
+// dropped until the next fixed point if the battery was not at rest then.
 
 void begin();  // after sensors::begin(), which starts the second bus
 void loop();

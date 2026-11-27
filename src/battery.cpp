@@ -36,6 +36,9 @@ bool havePrev = false;
 float prevVolts = 0, prevAmps = 0;
 constexpr float STEP_MIN_A = 0.5f;   // smaller current changes are ignored
 constexpr float OHMS_MAX = 2.0f;     // anything above is a mismatched pair of readings
+// At or above this the charge controller is regulating the voltage, which then
+// moves with the panel rather than with the battery's resistance.
+constexpr float CHARGING_V = 13.0f;
 constexpr float OHMS_WEIGHT = 0.3f;  // weight of each new step in the average
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -76,6 +79,20 @@ bool inFull = false, fullSet = false;
 uint32_t fullSince = 0;
 uint32_t savedMs = 0;
 float savedSoc = NAN;
+// Stale charge after a power loss: the clock time of the last save, and the
+// first reading after start-up. Once the clock is set, a gap of more than
+// STALE_S since the save (the battery out or flat) replaces the saved charge.
+constexpr uint32_t STALE_S = 3600;
+uint32_t savedEpoch = 0;
+bool staleCheck = false;
+bool haveBoot = false, bootRest = false;
+float bootVolts = 0;
+bool socDropped = false;  // no estimate on purpose: wait for a fixed point, no guess
+
+uint32_t clockNow() {
+  const time_t t = time(nullptr);
+  return t > 1700000000 ? static_cast<uint32_t>(t) : 0;
+}
 // Capacity check: the counted charge since the last rest point, in Ah.
 bool haveAnchor = false;
 float anchorSoc = 0, countedAh = 0;
@@ -90,8 +107,11 @@ float restingSoc(float volts) {
   return 100;
 }
 
-void setSoc(float value) {
-  value = constrain(value, 0.0f, 100.0f);
+void setSoc(float value) {  // NAN: no estimate
+  if (!isnan(value)) {
+    value = constrain(value, 0.0f, 100.0f);
+    socDropped = false;
+  }
   soc = value;
   portENTER_CRITICAL(&lock);
   reading.soc = value;
@@ -124,10 +144,41 @@ void shortRestPoint(float volts, uint32_t now) {
        (now - restSince) / 60000.0f, volts, target, before, soc);
 }
 
+// After a restart, once the clock is set: if the board was off for more than
+// STALE_S, the battery may have been swapped, charged elsewhere or run flat,
+// so the saved charge is replaced by the resting voltage from the first
+// reading (if the battery was at rest then), or else dropped until the next
+// fixed point. Meanwhile the low-battery cutoff falls back to bat_cut_v.
+void checkStale() {
+  if (!staleCheck || !haveBoot) return;
+  const uint32_t t = clockNow();
+  if (!t) return;
+  staleCheck = false;
+  const uint32_t bootEpoch = t - millis() / 1000;
+  if (bootEpoch <= savedEpoch || bootEpoch - savedEpoch <= STALE_S) return;
+  const float offH = (bootEpoch - savedEpoch) / 3600.0f;
+  const float before = soc;
+  haveAnchor = false;
+  countedAh = 0;
+  savedSoc = NAN;
+  if (bootRest) {
+    setSoc(restingSoc(bootVolts));
+    klog("[battery] off for at least %.1f h: saved charge %.0f %% replaced by %.0f %% from the voltage at start-up (%.2f V)",
+         offH, before, soc, bootVolts);
+  } else {
+    setSoc(NAN);
+    socDropped = true;
+    klog("[battery] off for at least %.1f h: saved charge %.0f %% dropped; the battery was not at rest at start-up, so "
+         "no estimate until it is full or has rested (the low-battery cutoff uses bat_cut_v meanwhile)",
+         offH, before);
+  }
+}
+
 // Called with each good reading.
 void stepSoc(float volts, float amps) {
   const uint32_t now = millis();
   const float capacity = params::get(params::BatAh);
+  checkStale();
   if (socMs != 0 && !isnan(soc)) {
     // A gap in the readings (the INA226 lost for a while) is not filled in
     // with the current after it.
@@ -183,9 +234,15 @@ void stepSoc(float volts, float amps) {
     if (volts < FULL_V - 0.3f) fullSet = false;  // charging again before it can count as full once more
   }
 
-  if (!isnan(soc) && now - savedMs >= SAVE_MS && (isnan(savedSoc) || fabsf(soc - savedSoc) >= 0.5f)) {
-    prefs.putFloat("soc", soc);
-    savedSoc = soc;
+  // The clock time goes with it every SAVE_MS, even when the charge has not
+  // moved, so the gap after a power loss can be told (checkStale).
+  if (!isnan(soc) && now - savedMs >= SAVE_MS) {
+    if (isnan(savedSoc) || fabsf(soc - savedSoc) >= 0.5f) {
+      prefs.putFloat("soc", soc);
+      savedSoc = soc;
+    }
+    const uint32_t t = clockNow();
+    if (t) prefs.putUInt("socT", t);
     savedMs = now;
   }
 }
@@ -217,14 +274,16 @@ bool detect() {
 // Between two readings 2 s apart, a current step of at least STEP_MIN_A with
 // the voltage moving the other way gives the resistance from the battery to
 // the bus: R = -dV / dI (charging current is +, so more load is a negative
-// step and pulls the voltage down). Each step is logged and averaged.
+// step and pulls the voltage down). Each step is logged and averaged. Steps
+// while the panel is charging (either reading at or above CHARGING_V) are
+// skipped: the charge controller moves the voltage then, not the battery.
 void stepResistance(float volts) {
   portENTER_CRITICAL(&lock);
   const float amps = reading.amps;
   portEXIT_CRITICAL(&lock);
   if (havePrev) {
     const float dI = amps - prevAmps, dV = volts - prevVolts;
-    if (fabsf(dI) >= STEP_MIN_A) {
+    if (fabsf(dI) >= STEP_MIN_A && volts < CHARGING_V && prevVolts < CHARGING_V) {
       const float ohms = dV / dI;
       if (ohms > 0 && ohms < OHMS_MAX) {
         portENTER_CRITICAL(&lock);
@@ -265,7 +324,12 @@ void store(bool ok, float volts, float shuntMv) {
     portENTER_CRITICAL(&lock);
     const float amps = reading.amps;
     portEXIT_CRITICAL(&lock);
-    if (isnan(soc)) {
+    if (!haveBoot) {
+      haveBoot = true;
+      bootVolts = volts;
+      bootRest = amps > -REST_A && amps < REST_CHARGE_A;
+    }
+    if (isnan(soc) && !socDropped) {
       // First reading with nothing saved: from the voltage if the battery is
       // close to rest, else a middle guess until the first fixed point.
       setSoc(fabsf(amps) < REST_A ? restingSoc(volts) : 50);
@@ -294,6 +358,8 @@ void begin() {
     setSoc(prefs.getFloat("soc", 50));
     savedSoc = soc;
     savedMs = millis();
+    savedEpoch = prefs.getUInt("socT", 0);
+    staleCheck = savedEpoch != 0;
     klog("[battery] state of charge %.0f %% (saved)", soc);
   }
   found = detect();

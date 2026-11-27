@@ -15,7 +15,7 @@
  *   weather: weather.forecast_home   # optional: the weather entity
  */
 (() => {
-const VERSION = '1.3.0';
+const VERSION = '1.3.4';
 let loadReported = false;
 
 const entityIds = (p, weather) => {
@@ -347,7 +347,7 @@ class KilnCard extends HTMLElement {
     // see which devices load the card.
     if (!loadReported) {
       loadReported = true;
-      this._log('warning', `kiln-card ${VERSION} loaded on ${navigator.userAgent}`);
+      this._log('warning', `kiln-card ${VERSION} loaded ${Math.round(performance.now())} ms after page start on ${navigator.userAgent}`);
     }
     if (this._pending) { this._log('error', this._pending); this._pending = null; }
     if (!this.shadowRoot || this._failed) return;
@@ -622,6 +622,49 @@ class KilnCard extends HTMLElement {
 }
 
 if (!customElements.get('kiln-card')) customElements.define('kiln-card', KilnCard);
+
+// On a slow device Home Assistant can build the dashboard before this script
+// has run. It then puts an error card in our place and should rebuild it once
+// kiln-card is defined, but on phones that rebuild gets lost and the card
+// stays at "Configuration error" until a reload. So look for such stand-ins
+// for a while after loading and ask Home Assistant to rebuild them.
+const deepFind = (root, test, out = [], depth = 0) => {
+  if (depth > 40) return out;
+  for (const el of root.querySelectorAll('*')) {
+    if (test(el)) out.push(el);
+    if (el.shadowRoot) deepFind(el.shadowRoot, test, out, depth + 1);
+  }
+  return out;
+};
+// Temporary diagnostic: lines go to the Home Assistant log as soon as the
+// frontend is connected, so a quick reload does not lose them.
+const queue = [];
+const diag = message => {
+  queue.push(`kiln-card ${VERSION} @${Math.round(performance.now())} ms: ${message}`);
+  flush();
+};
+const flush = () => {
+  const ha = document.querySelector('home-assistant');
+  const hass = ha && ha.hass;
+  if (!hass || !hass.connected) return void setTimeout(flush, 250);
+  while (queue.length) hass.callService('system_log', 'write',
+    { level: 'warning', logger: 'kiln_card', message: `${queue.shift()} on ${navigator.userAgent}` }).catch(() => {});
+};
+const mentionsKiln = c => !!c && JSON.stringify(c).includes('custom:kiln-card');
+const heal = when => {
+  // Only an error card that stands in for this card counts as stuck; a working
+  // kiln-card sits deeper inside Home Assistant's wrappers and is left alone.
+  const stuck = deepFind(document, el => el.localName === 'hui-error-card'
+    && (mentionsKiln(el._config) || mentionsKiln(el.config) || mentionsKiln(el.origConfig)));
+  for (const el of stuck) {
+    diag(`rebuilding a stuck error card (shown: ${getComputedStyle(el).display !== 'none'}) at the ${when} ms check`);
+    for (const ev of ['ll-upgrade', 'll-rebuild']) el.dispatchEvent(new Event(ev, { bubbles: true, composed: true }));
+  }
+};
+const huiCards = () => deepFind(document, el => el.localName === 'hui-card').length;
+diag(`script ran; ${huiCards()} dashboard cards built so far`);
+[0, 500, 1000, 2000, 3000, 5000, 8000, 12000, 20000, 30000].forEach(t => setTimeout(() => heal(t), t));
+
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'kiln-card', name: 'Kiln card', description: 'Animated cross-section of the solar kiln' });
 console.info(`%c KILN-CARD %c ${VERSION} `, 'background:#eb6834;color:#fff;border-radius:3px 0 0 3px', 'background:#444;color:#fff;border-radius:0 3px 3px 0');

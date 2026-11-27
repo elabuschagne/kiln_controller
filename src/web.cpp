@@ -123,12 +123,20 @@ void handleStatus(AsyncWebServerRequest* request) {
   j += c.mixAutomatic ? "true" : "false";
   j += ",\"mixWant\":";
   j += c.mixWant ? "true" : "false";
+  j += ",\"mixAlone\":";
+  j += c.mixAlone ? "true" : "false";
   j += ",\"batteryLow\":";
   j += c.batteryLow ? "true" : "false";
   j += ",\"flush\":";
   j += c.flushing ? "true" : "false";
   j += ",\"heatDry\":";
   j += c.heatDrying ? "true" : "false";
+  j += ",\"night\":{\"day\":";
+  j += c.daytime ? "true" : "false";
+  j += ",\"dayAh\":" + String(c.dayAh, 3);
+  j += ",\"budget\":" + (isnan(c.nightBudget) ? String("null") : String(c.nightBudget, 3));
+  j += ",\"used\":" + String(c.nightUsed, 3);
+  j += ",\"allowed\":" + String(c.nightAllowed, 3) + "}";
   if (c.dewValid) {
     j += ",\"dew\":{\"risk\":";
     j += c.dewRisk ? "true" : "false";

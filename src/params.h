@@ -64,6 +64,13 @@ enum Id : uint8_t {
   NightToH,
   RadioOffMin,
   RadioSoc,
+  SpdTau,
+  SpdRamp,
+  BatComp,
+  MixAloneDt,
+  BatCutSoc,
+  NightFrac,
+  NightH,
   Count,
 };
 

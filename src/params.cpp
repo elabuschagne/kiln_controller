@@ -70,6 +70,13 @@ const Def DEFS[params::Count] = {
     {"night_to_h", 7.0f, 0.0f, 23.0f, "h", "local hour it ends; from then the radio stays on"},
     {"radio_off_min", 30.0f, 5.0f, 120.0f, "min", "how long the radio stays off each time at night; it then wakes for about 2 minutes to report and take commands"},
     {"radio_soc", 50.0f, 0.0f, 100.0f, "%", "the night radio schedule only runs while the battery's estimated charge is below this"},
+    {"spd_tau", 30.0f, 0.0f, 300.0f, "s", "automatic speed and the mixing fans' start and stop follow the battery voltage smoothed over about this long, so the jumps as the charge controller drops in and out of regulation do not set them hunting; 0 uses each reading as is"},
+    {"spd_ramp", 0.5f, 0.0f, 20.0f, "%/s", "automatic speed: the fastest the vent banks' speed changes, up or down (0.5: about 2 minutes from 30 % to 100 %); 0 turns the limit off"},
+    {"bat_comp", 1.0f, 0.0f, 1.0f, "", "1: the low-battery cutoff judges the battery as if at rest, adding back the drop across the measured resistance while the fans draw current, so their load does not trip it early; 0 uses the voltage as read"},
+    {"mix_alone_dt", 5.0f, 0.0f, 60.0f, "C", "mixing fans alone: while the vent fans are off (the outside air too wet, say), the mixing fans run on their own to push the hot air gathering under the roof down into the stack, once the hotbox is this much warmer than the kiln and the panel is charging (mix_on_v); they stop below half of it. 0 turns this off"},
+    {"bat_cut_soc", 50.0f, 0.0f, 100.0f, "%", "low-battery cutoff on the estimated state of charge: fans on auto stop once it has been at or below this for a minute, however far the voltage sags under load; bat_cut_v then only applies while there is no estimate. 0 goes back to the voltage cutoff"},
+    {"night_frac", 0.75f, 0.0f, 2.0f, "", "nightly budget: the night may take this share of the charge the day put in (net, as counted at the shunt), everything drawn after dusk counted, the board's own draw included; condensation bursts only run within it, so the battery keeps some of each sunny day and can work its way up to full. 0 turns the budget off"},
+    {"night_h", 14.0f, 1.0f, 24.0f, "h", "nightly budget: spread over about this many hours from dusk, so the bursts last until dawn instead of using it up early"},
 };
 
 Preferences prefs;

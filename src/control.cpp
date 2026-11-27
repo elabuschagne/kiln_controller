@@ -21,6 +21,9 @@ constexpr uint32_t BAT_LOW_HOLD_MS = 60000;
 constexpr float BAT_MIN_RESUME_GAP = 0.1f;  // V above bat_cut_v, if bat_resume_v is set lower
 // At or above this the panel is covering the load and charging the battery.
 constexpr float CHARGING_V = 13.0f;
+// The most resistance bat_comp allows for, so a bad measurement cannot hide a
+// flat battery.
+constexpr float OHMS_COMP_MAX = 0.3f;
 
 const char* const BANK_NAMES[] = {"left bank", "right bank", "mixing fans"};
 
@@ -59,7 +62,20 @@ struct SpeedLoop {
 SpeedLoop ventLoop = {"vent", 100, 0, false, -1};
 SpeedLoop mixLoop = {"mixing", 100, 0, false, -1};
 bool wasSpeedAuto = false;
+float vSmooth = NAN;  // battery voltage smoothed over spd_tau, NAN without a reading
 constexpr float DEW_CLEAR_EXTRA = 1.0f;  // C above dew_margin before the risk clears
+// Nightly budget (night_frac).
+constexpr float DAY_CHARGE_A = 0.1f;                           // in at least this counts as charging
+constexpr uint32_t DAY_START_MS = 10UL * 60 * 1000;            // charging this long starts the day
+constexpr uint32_t DUSK_MS = 30UL * 60 * 1000;                 // not charging this long is dusk
+constexpr uint32_t NEW_DAY_AFTER_MS = 3UL * 3600 * 1000;       // a shorter "night" was only cloud
+bool dayEver = false;      // a day has started since the restart
+bool duskEver = false;     // and ended, so there is a budget
+bool chargeNow = false;
+uint32_t chargeSinceMs = 0;
+uint32_t duskMs = 0;
+float duskDayAh = 0;       // the day's net charge at dusk
+bool heldLogged = false;   // "burst held" logged for this wait
 
 sensors::Reading reading(uint8_t index) {
   return index < sensors::count() ? sensors::get(index) : sensors::Reading();
@@ -81,15 +97,43 @@ void decide(bool want, const char* why) {
        st.hotbox ? "hotbox over kiln" : "kiln over outside", st.heatDt);
 }
 
-// Low-battery cutoff for lead-acid: stop at bat_cut_v, held for a minute, and
-// stay stopped until the battery is above bat_resume_v, which normally only
-// happens while the panel is charging it. No reading counts as low.
+// Smooths the battery voltage for the speed loops and the mixing fans: while
+// the panel charges, the charge controller drops in and out of regulation and
+// the voltage jumps by a volt or more with each change in load.
+void smoothVolts() {
+  const battery::Reading b = battery::get();
+  if (!b.ok) {
+    vSmooth = NAN;
+    return;
+  }
+  const float tau = params::get(params::SpdTau), dt = EVAL_INTERVAL_MS / 1000.0f;
+  if (isnan(vSmooth) || tau <= 0) vSmooth = b.volts;
+  else vSmooth += (b.volts - vSmooth) * dt / (tau + dt);
+}
+
+// The voltage the battery would show at rest (bat_comp): while it supplies the
+// fans, the reading plus the drop across the measured resistance.
+float restingVolts(const battery::Reading& b) {
+  if (params::get(params::BatComp) < 0.5f || b.amps >= 0 || b.ohms <= 0) return b.volts;
+  return b.volts - b.amps * min(b.ohms, OHMS_COMP_MAX);
+}
+
+// Low-battery cutoff for lead-acid: stop once the estimated state of charge
+// has been at or below bat_cut_soc for a minute (a cold battery sags under
+// load far more than its charge says), or without an estimate, or with
+// bat_cut_soc 0, at bat_cut_v judged as if at rest (bat_comp). Then stay
+// stopped until the battery is above bat_resume_v, which normally only happens
+// while the panel is charging it. No reading counts as low. bat_hard_v (below)
+// stays a voltage limit regardless.
 void evaluateBattery() {
   const float cut = params::get(params::BatCutV);
   const float resume = max(params::get(params::BatResumeV), cut + BAT_MIN_RESUME_GAP);
   const battery::Reading b = battery::get();
+  const float v = restingVolts(b);
+  const float cutSoc = params::get(params::BatCutSoc);
+  const bool bySoc = cutSoc > 0 && b.ok && !isnan(b.soc);
 
-  if (cut <= 0) {
+  if (cut <= 0 && !bySoc) {
     batLow = false;
     batBelow = false;
     batteryBlock = nullptr;
@@ -100,13 +144,19 @@ void evaluateBattery() {
     batteryBlock = "no battery reading";
     return;
   }
-  if (b.volts <= cut) {
+  if (bySoc ? b.soc <= cutSoc : v <= cut) {
     if (!batBelow) {
       batBelow = true;
       batBelowSinceMs = millis();
     } else if (!batLow && millis() - batBelowSinceMs >= BAT_LOW_HOLD_MS) {
       batLow = true;
-      klog("[ctl] battery low (%.2f V): fans on auto stay off until it is above %.2f V", b.volts, resume);
+      if (bySoc) {
+        klog("[ctl] battery low (charge %.0f %%, %.2f V at %.2f A): fans on auto stay off until it is above %.2f V",
+             b.soc, b.volts, b.amps, resume);
+      } else {
+        klog("[ctl] battery low (%.2f V, %.2f V at rest allowing for %.2f A): fans on auto stay off until it is above %.2f V",
+             b.volts, v, b.amps, resume);
+      }
     }
   } else {
     batBelow = false;
@@ -285,6 +335,57 @@ void evaluate() {
   }
 }
 
+// Day, dusk and the night's budget for the condensation bursts; see the notes
+// in control.h. Runs before evaluateDew().
+void evaluateBudget() {
+  const battery::Reading b = battery::get();
+  const uint32_t now = millis();
+  if (b.ok) {
+    const float hours = EVAL_INTERVAL_MS / 3600000.0f;
+    const bool charging = b.amps >= DAY_CHARGE_A || b.volts >= CHARGING_V;
+    if (charging != chargeNow) {
+      chargeNow = charging;
+      chargeSinceMs = now;
+    }
+    if (dayEver) st.dayAh += b.amps * hours;
+    if (!st.daytime && duskEver) st.nightUsed += max(0.0f, -b.amps) * hours;
+
+    if (!st.daytime && charging && now - chargeSinceMs >= DAY_START_MS) {
+      const bool newDay = !dayEver || now - duskMs >= NEW_DAY_AFTER_MS;
+      st.daytime = true;
+      dayEver = true;
+      if (newDay) st.dayAh = 0;
+      if (newDay) {
+        klog("[ctl] day starts: the panel is charging (%.2f V, %+.2f A)", b.volts, b.amps);
+      } else {
+        klog("[ctl] day goes on: the panel is charging again after %.0f min (%.2f Ah so far today)",
+             (now - duskMs) / 60000.0f, st.dayAh);
+      }
+    } else if (st.daytime && !charging && now - chargeSinceMs >= DUSK_MS) {
+      st.daytime = false;
+      duskEver = true;
+      duskMs = now;
+      duskDayAh = st.dayAh;
+      st.nightUsed = 0;
+      heldLogged = false;
+      const float frac = params::get(params::NightFrac);
+      klog("[ctl] dusk: the day put in %+.2f Ah net; tonight may take %.2f Ah (the board itself included), spread over %.0f h",
+           duskDayAh, frac > 0 ? frac * max(0.0f, duskDayAh) : 0.0f, params::get(params::NightH));
+    }
+  }
+
+  // Worked out each time, so a change to night_frac or night_h applies at once.
+  const float frac = params::get(params::NightFrac);
+  if (st.daytime || !duskEver || frac <= 0) {
+    st.nightBudget = NAN;
+    st.nightAllowed = 0;
+  } else {
+    st.nightBudget = frac * max(0.0f, duskDayAh);
+    const float share = (now - duskMs) / 3600000.0f / params::get(params::NightH);
+    st.nightAllowed = st.nightBudget * min(1.0f, share);
+  }
+}
+
 void endBurst(const char* why) {
   if (!st.dewBurst) return;
   st.dewBurst = false;
@@ -342,6 +443,8 @@ void evaluateDew() {
       endBurst("condensation no longer likely");
     } else if (now - dewStartMs >= params::get(params::DewRun) * 1000) {
       endBurst("burst time up");
+    } else if (!isnan(st.nightBudget) && st.nightUsed >= st.nightBudget) {
+      endBurst("tonight's budget is used up");
     }
     return;
   }
@@ -354,6 +457,16 @@ void evaluateDew() {
   const battery::Reading b = battery::get();
   if (fans::isOn(fans::Bank::Left) || fans::isOn(fans::Bank::Right)) return;
   if (!b.ok || b.volts < params::get(params::DewMinV)) return;
+  // Nightly budget: none left, or ahead of the pace.
+  if (!isnan(st.nightBudget) && (st.nightUsed >= st.nightBudget || st.nightUsed > st.nightAllowed)) {
+    if (!heldLogged) {
+      heldLogged = true;
+      klog("[ctl] condensation burst held: %.2f Ah of tonight's %.2f Ah used, %.2f Ah due by now",
+           st.nightUsed, st.nightBudget, st.nightAllowed);
+    }
+    return;
+  }
+  heldLogged = false;
 
   st.dewBurst = true;
   dewStartMs = now;
@@ -368,24 +481,36 @@ void evaluateMix() {
   const battery::Reading bat = battery::get();
   if (!mixRested && now - mixStopMs >= params::get(params::MixRest) * 1000) mixRested = true;
 
+  // Mixing fans alone (mix_alone_dt): with the vent fans off, hotbox heat
+  // still rises into the top of the kiln and stays there; the mixing fans can
+  // push it down into the stack. Judged on the hotbox lead over the kiln.
+  const float aloneDt = params::get(params::MixAloneDt);
+  const bool aloneHeat = aloneDt > 0 && st.valid && st.hotbox &&
+                         st.heatDt >= (st.mixWant && st.mixAlone ? aloneDt / 2 : aloneDt);
+
   bool want = st.mixWant;
   const char* why = nullptr;
   if (batteryBlock) {
     want = false;
     why = batteryBlock;
-  } else if (!venting) {
+  } else if (!venting && !aloneHeat) {
     want = false;
-    why = "vent fans are off";
+    why = aloneDt > 0 ? "vent fans are off and the hotbox has too little heat to mix down" : "vent fans are off";
   } else if (!bat.ok) {
     want = false;
     why = "no battery reading";
   } else if (!st.mixWant) {
-    // Start only on a battery the panel is clearly charging.
-    if (mixRested && bat.volts >= params::get(params::MixOnV)) {
+    // Start only on a battery the panel is clearly charging. With the vent
+    // fans running and automatic speed on, only once they are at full speed:
+    // until then the panel has no power to spare for the mixing fans.
+    const bool ventsFull = !venting || !st.speedAuto || st.ventSpeed >= 100;
+    if (mixRested && vSmooth >= params::get(params::MixOnV) && ventsFull) {
       want = true;
-      why = "vent fans are running and the panel is charging";
+      st.mixAlone = !venting;
+      why = venting ? "vent fans are running and the panel is charging"
+                    : "vent fans are off, but the hotbox is warming the top of the kiln and the panel is charging";
     }
-  } else if (bat.volts < params::get(params::MixOffV)) {
+  } else if (vSmooth < params::get(params::MixOffV)) {
     // Running: stop once the battery has stayed under mix_off_v for a minute,
     // so the dip as they start does not count.
     if (!mixBelow) {
@@ -399,11 +524,16 @@ void evaluateMix() {
     }
   } else {
     mixBelow = false;
+    st.mixAlone = !venting;
   }
-  if (!want) mixBelow = false;
+  if (!want) {
+    mixBelow = false;
+    st.mixAlone = false;
+  }
 
   if (want != st.mixWant && st.mixAutomatic) {
-    klog("[ctl] mixing fans %s: %s (battery %.2f V)", want ? "start" : "stop", why, bat.ok ? bat.volts : 0.0f);
+    klog("[ctl] mixing fans %s: %s (battery %.2f V, hotbox %.1f C over kiln)", want ? "start" : "stop", why,
+         bat.ok ? bat.volts : 0.0f, st.heatDt);
   }
   st.mixWant = want;
 }
@@ -413,21 +543,22 @@ bool onAuto(fans::Bank bank) { return modes[static_cast<int>(bank)] == control::
 // One step of a speed loop. Velocity form: each step adds the change of the
 // error times spd_kp plus the error times spd_ki, then clamps, so nothing
 // winds up while the speed sits at a limit. While its outputs are off the
-// loop waits at the floor, where the next run starts. kp and ki are the gains;
-// maxRise (%/s, 0 for no limit) caps how fast the speed may go up, going down
-// is never limited.
+// loop waits at the floor, where the next run starts. It follows the smoothed
+// voltage (spd_tau). kp and ki are the gains; maxRise and maxFall (%/s, 0 for
+// no limit) cap how fast the speed may go up and down.
 uint8_t stepSpeed(SpeedLoop& l, bool running, const battery::Reading& bat, float target, float floor,
-                  float kp, float ki, float maxRise) {
+                  float kp, float ki, float maxRise, float maxFall) {
   if (!running) {
     l.speed = floor;
     l.running = false;
     l.logged = -1;
-  } else if (bat.ok) {
-    const float err = bat.volts - target;
+  } else if (bat.ok && !isnan(vSmooth)) {
+    const float err = vSmooth - target;
     if (!l.running) l.err = err;  // no proportional jump at the start
     l.running = true;
     float change = kp * (err - l.err) + ki * err * (EVAL_INTERVAL_MS / 1000.0f);
     if (maxRise > 0) change = min(change, maxRise * (EVAL_INTERVAL_MS / 1000.0f));
+    if (maxFall > 0) change = max(change, -maxFall * (EVAL_INTERVAL_MS / 1000.0f));
     l.speed += change;
     l.err = err;
     l.speed = constrain(l.speed, floor, 100.0f);
@@ -435,7 +566,8 @@ uint8_t stepSpeed(SpeedLoop& l, bool running, const battery::Reading& bat, float
   const int s = lroundf(l.speed);
   // Log steps of 10 points, and reaching 100 %.
   if (running && s != l.logged && (l.logged < 0 || abs(s - l.logged) >= 10 || s == 100)) {
-    klog("[ctl] %s speed %d %% (battery %.2f V)", l.name, s, bat.ok ? bat.volts : 0.0f);
+    klog("[ctl] %s speed %d %% (battery %.2f V, smoothed %.2f V)", l.name, s, bat.ok ? bat.volts : 0.0f,
+         isnan(vSmooth) ? 0.0f : vSmooth);
     l.logged = s;
   }
   return static_cast<uint8_t>(s);
@@ -470,13 +602,14 @@ void evaluateSpeed() {
   const bool venting = (onAuto(fans::Bank::Left) && fans::isOn(fans::Bank::Left)) ||
                        (onAuto(fans::Bank::Right) && fans::isOn(fans::Bank::Right));
   st.ventSpeed = stepSpeed(ventLoop, venting, bat, params::get(params::SpdV), minSpeed,
-                            params::get(params::SpdKp), params::get(params::SpdKi), 0);
+                            params::get(params::SpdKp), params::get(params::SpdKi), params::get(params::SpdRamp),
+                            params::get(params::SpdRamp));
   for (fans::Bank b : {fans::Bank::Left, fans::Bank::Right}) {
     if (onAuto(b)) fans::setSpeed(b, st.ventSpeed, true);
   }
   const bool mixing = onAuto(fans::Bank::Mix) && fans::isOn(fans::Bank::Mix);
   st.mixSpeed = stepSpeed(mixLoop, mixing, bat, params::get(params::MixSpdV), params::get(params::MixSpdMin),
-                           params::get(params::MixKp), params::get(params::MixKi), params::get(params::MixRamp));
+                           params::get(params::MixKp), params::get(params::MixKi), params::get(params::MixRamp), 0);
   if (onAuto(fans::Bank::Mix)) fans::setSpeed(fans::Bank::Mix, st.mixSpeed, true);
 }
 
@@ -518,9 +651,11 @@ void loop() {
       klog(st.automatic ? "[ctl] automatic fan control on" : "[ctl] automatic fan control off");
       wasAutomatic = st.automatic;
     }
+    smoothVolts();
     evaluateBattery();
     evaluateCritical();
     evaluate();
+    evaluateBudget();
     evaluateDew();
     st.mixAutomatic = params::get(params::MixAuto) >= 0.5f;
     evaluateMix();

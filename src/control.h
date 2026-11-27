@@ -76,7 +76,28 @@
 // the vent banks are at full speed, and then no faster than mix_ramp (%/s), as
 // a quick step in their current drops the battery enough to set both loops
 // hunting. Their start and stop voltages (mix_on_v,
-// mix_off_v) are unchanged; after a battery stop they rest mix_rest seconds.
+// mix_off_v) are unchanged, but under automatic speed they only start once the
+// vent banks are at 100 %; after a battery stop they rest mix_rest seconds.
+// The loops and the mixing fans' start and stop use the battery voltage
+// smoothed over spd_tau, and the vent speed changes at most spd_ramp %/s.
+// The low-battery cutoff (bat_comp) judges the battery as if at rest.
+//
+// Mixing fans alone (mix_alone_dt): while the vent fans are off, the mixing
+// fans may run on their own to push the hot air gathering under the roof down
+// into the stack, once the hotbox is mix_alone_dt warmer than the kiln and the
+// panel is charging (mix_on_v); they stop below half that lead, or on the
+// battery rules above.
+//
+// Nightly budget (night_frac): the panel puts back only so much each day, so
+// the night may only take night_frac of what the day put in (the net charge at
+// the shunt from the start of the day to dusk), counting everything drawn
+// after dusk, the board's own ~0.04 A included, paced evenly over night_h
+// hours: a condensation burst only starts while the night's spend is
+// within the share of the budget due so far, and a running one ends once the
+// whole budget is spent. Day starts after 10 minutes of the panel charging
+// (0.1 A in, or 13.0 V); dusk is 30 minutes without. Until the first dusk after
+// a restart there is no budget and bursts run as before; the low-battery
+// cutoff stays in force regardless.
 // Their gains are mix_kp and mix_ki; the vent banks' are spd_kp and spd_ki. Outputs forced on keep the speed set with the fan
 // command.
 //
@@ -106,6 +127,7 @@ struct Status {
   float heatDt = 0;            // C
   bool mixAutomatic = false;   // mix_auto is on
   bool mixWant = false;        // mixing fans should be running
+  bool mixAlone = false;       // ... on their own, the vent fans off (mix_alone_dt)
   bool batteryLow = false;     // low-battery cutoff (or no battery reading) is keeping fans on auto off
   bool batteryCritical = false;  // bat_hard_v tripped: every output off, forced ones included
   bool flushing = false;       // a test flush is running (see the notes above)
@@ -122,6 +144,13 @@ struct Status {
   const char* surfaceFrom = "";  // "hotbox", "outside" or "kiln": what surfaceC is based on
   bool dewRisk = false;          // surfaceC is within dew_margin of the dew point
   bool dewBurst = false;         // a condensation vent burst is running
+
+  // Nightly budget (see the notes above).
+  bool daytime = false;     // the panel has been charging (from 10 min in to 30 min after)
+  float dayAh = 0;          // Ah, net charge since the day started (counts on through the night)
+  float nightBudget = NAN;  // Ah the bursts may take tonight, NAN for no budget
+  float nightUsed = 0;      // Ah drawn since dusk, the board's own draw included
+  float nightAllowed = 0;   // Ah of the budget due by now (pacing)
 };
 
 void begin();
