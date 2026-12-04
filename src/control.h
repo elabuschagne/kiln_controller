@@ -99,7 +99,9 @@
 // draw learnt from the last night burst, 0.75 A until then, times dew_run), and
 // a running one ends once the whole budget is spent. By day there is no
 // budget; a burst then only starts while the panel puts at least dew_day_a
-// into the battery with the fans off, so the panel carries it. Day starts after 10 minutes of the panel charging
+// into the battery with the fans off, so the panel carries it. With dew_night
+// 0 (the default) no burst starts at night at all; the budget then only sees
+// the board's own draw. Day starts after 10 minutes of the panel charging
 // (0.1 A in, or 13.0 V); dusk is 30 minutes without. Until the first dusk after
 // a power loss there is no budget and bursts run as before; the low-battery
 // cutoff stays in force regardless. The day's count and the budget carry over

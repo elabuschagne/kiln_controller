@@ -39,6 +39,7 @@ const Def DEFS[params::Count] = {
     {"dew_rest", 1500.0f, 60.0f, 14400.0f, "s", "shortest time between the end of one condensation burst and the start of the next"},
     {"dew_min_v", 12.2f, 0.0f, 15.0f, "V", "condensation bursts only start while the battery (fans off) is at least this"},
     {"dew_day_a", 0.2f, 0.0f, 3.0f, "A", "by day a condensation burst only starts while the panel puts at least this into the battery (fans off), so the panel carries it; otherwise it waits for dusk and the night's budget. 0 turns the check off"},
+    {"dew_night", 0.0f, 0.0f, 1.0f, "", "1: condensation bursts also run at night, within the night's budget; 0 (default): only by day, when the panel carries them. Measured in Dec 2026, night bursts barely moved the kiln's water content or the dew margin, as the wood refills the air within minutes"},
     {"flush_run", 180.0f, 0.0f, 1800.0f, "s", "with no outside sensor, length of a test flush to refresh the hotbox air before judging the water gap; 0 turns test flushes off"},
     {"flush_rest", 1800.0f, 300.0f, 14400.0f, "s", "a test flush only starts once the fans have been off this long, so the hotbox air has gone stale"},
     {"heat_dry_dt", 12.0f, 0.0f, 60.0f, "C", "strong heat: fans also start when the hotbox is this much warmer than the kiln, even if the incoming air holds more water, as hot air still dries the wood; 0 turns this off"},
