@@ -99,6 +99,7 @@ const Control NUMBERS[] = {
     {params::DewMargin, "Condensation margin", 0.5f, "mdi:water-thermometer"},
     {params::DewRun, "Condensation burst length", 60, "mdi:timer-play-outline"},
     {params::DewRest, "Condensation pause", 60, "mdi:timer-pause-outline"},
+    {params::DewDayA, "Daytime burst needs panel current", 0.05f, "mdi:solar-power"},
     {params::BatCutV, "Battery cutoff", 0.05f, "mdi:battery-alert-variant-outline"},
     {params::BatResumeV, "Battery resume", 0.05f, "mdi:battery-arrow-up-outline"},
     {params::BatHardV, "Battery absolute limit", 0.05f, "mdi:battery-off-outline"},

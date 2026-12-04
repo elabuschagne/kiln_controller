@@ -83,6 +83,7 @@ uint32_t chargeSinceMs = 0;
 uint32_t duskMs = 0;
 float duskDayAh = 0;       // the day's net charge at dusk
 bool heldLogged = false;   // "burst held" logged for this wait
+bool dayHeldLogged = false;  // "burst held, panel too weak" logged for this wait
 float pendingAh = 0;       // charge in while charging, before the day is confirmed
 float duskSoc = NAN;       // estimated charge at dusk, %
 
@@ -555,6 +556,18 @@ void evaluateDew() {
   const battery::Reading b = battery::get();
   if (fans::isOn(fans::Bank::Left) || fans::isOn(fans::Bank::Right)) return;
   if (!b.ok || b.volts < params::get(params::DewMinV)) return;
+  // By day the budget does not apply, so a burst only starts while the panel
+  // can carry it: at dawn, in the fading afternoon and in the half hour before
+  // dusk is called, it waits for dusk and the night's budget instead.
+  const float dayA = params::get(params::DewDayA);
+  if (st.daytime && dayA > 0 && b.amps < dayA) {
+    if (!dayHeldLogged) {
+      dayHeldLogged = true;
+      klog("[ctl] condensation burst held: daytime, the panel puts in only %+.2f A (dew_day_a %.2f A)", b.amps, dayA);
+    }
+    return;
+  }
+  dayHeldLogged = false;
   // Nightly budget: a burst only starts once a whole one fits in the share due
   // by now, so none runs straight after dusk on credit, and none starts only to
   // be cut short when the budget runs out.

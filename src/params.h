@@ -32,6 +32,7 @@ enum Id : uint8_t {
   DewRun,
   DewRest,
   DewMinV,
+  DewDayA,
   FlushRun,
   FlushRest,
   HeatDryDt,
