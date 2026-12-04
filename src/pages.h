@@ -101,6 +101,8 @@ const char STATUS_HTML[] PROGMEM = R"rawliteral(<!doctype html>
 </div>
 <p class="dim" id="ctl"></p>
 <p class="dim" id="dew"></p>
+<p class="dim" id="night"></p>
+<div id="nbar" hidden style="position:relative;height:10px;border-radius:5px;background:var(--line);margin:-4px 0 12px;max-width:520px" title="Tonight's budget: used (bar) and due so far (mark)"><div id="nused" style="height:100%;border-radius:5px;background:var(--ok)"></div><div id="ndue" style="position:absolute;top:-3px;width:2px;height:16px;background:var(--ink)"></div></div>
 </section>
 <section>
 <h2>Fans</h2>
@@ -165,6 +167,20 @@ async function tick(){
     $('dew').textContent=!dw?'':'Condensation '+(dw.burst?'likely, venting a burst to dry the air':dw.risk?'likely':'unlikely')+
       ': coldest surface about '+dw.surface.toFixed(1)+' °C (from the '+SF[dw.surfaceFrom]+'), kiln air dew point '+dw.dewPoint.toFixed(1)+' °C.';
     $('dew').className=dw&&dw.risk?'warn':'dim';
+    const nt=c.night,ah=v=>v.toFixed(2)+' Ah';
+    let ntx='',over=false;
+    if(nt&&nt.frac<=0)ntx='Night budget off (night_frac 0): condensation bursts run whenever they are due.';
+    else if(nt&&nt.day)ntx='Night budget: daytime, the panel has put in '+(nt.dayAh>=0?'+':'')+ah(nt.dayAh)+' net so far today; from dusk the night may take '+Math.round(nt.frac*100)+' % of the day\'s total (about '+ah(Math.max(0,nt.dayAh)*nt.frac)+' at this rate) or the charge above '+nt.socFloor+' %, whichever is more, spread over '+nt.hours+' h.';
+    else if(nt&&nt.budget==null)ntx='Night budget: none yet, it is set at the first dusk after a power loss. Until then bursts run as before (the low-battery cutoff still applies).';
+    else if(nt){
+      over=nt.used>=nt.budget;
+      const ahead=nt.used+(nt.burst||0)>nt.allowed;
+      ntx='Night budget: '+ah(nt.used)+' of '+ah(nt.budget)+' used since dusk ('+(nt.fromSoc>nt.fromDay?'the charge above '+nt.socFloor+' % at dusk':Math.round(nt.frac*100)+' % of the day\'s '+(nt.dayAh>=0?'+':'')+ah(nt.dayAh))+'), '+ah(nt.allowed)+' due by now. '+
+        (over?'Used up: no more condensation bursts tonight.':ahead?'The next burst waits until a whole one (about '+ah(nt.burst||0)+') is due.':'Within the pace: a burst can run when condensation calls for one.');
+    }
+    $('night').textContent=ntx;$('night').className=over?'warn':'dim';
+    const showBar=!!(nt&&!nt.day&&nt.budget!=null&&nt.frac>0);$('nbar').hidden=!showBar;
+    if(showBar){const B=Math.max(nt.budget,0.001);$('nused').style.width=Math.min(100,nt.used/B*100)+'%';$('ndue').style.left='calc('+Math.min(100,nt.allowed/B*100)+'% - 1px)';}
     for(const [id,b] of [['ml','left'],['mr','right'],['mx','mix']]){const on=s.fans[b];$(id).textContent=on?'On, '+s.fans.speed[b]+' %':'Off';$(id).className=on?'ok':'dim';}
     for(const i of document.querySelectorAll('input.spd'))if(document.activeElement!==i)i.value=s.fans.speed[i.dataset.bank];
     if(!fanBusy)for(const g of document.querySelectorAll('.fanrow .seg'))for(const b of g.children)b.className=b.dataset.m===M[g.dataset.bank]?'on':'';

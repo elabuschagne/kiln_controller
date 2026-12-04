@@ -71,6 +71,7 @@ enum Id : uint8_t {
   BatCutSoc,
   NightFrac,
   NightH,
+  NightSoc,
   Count,
 };
 

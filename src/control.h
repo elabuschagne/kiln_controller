@@ -92,12 +92,17 @@
 // the night may only take night_frac of what the day put in (the net charge at
 // the shunt from the start of the day to dusk), counting everything drawn
 // after dusk, the board's own ~0.04 A included, paced evenly over night_h
-// hours: a condensation burst only starts while the night's spend is
-// within the share of the budget due so far, and a running one ends once the
-// whole budget is spent. Day starts after 10 minutes of the panel charging
+// hours (or, if more, the charge above night_soc at dusk, for a battery too
+// full to take much in by day): a condensation burst only starts while the
+// night's spend is
+// within the share of the budget due so far with room for a whole burst (its
+// draw learnt from the last night burst, 0.75 A until then, times dew_run), and
+// a running one ends once the whole budget is spent. Day starts after 10 minutes of the panel charging
 // (0.1 A in, or 13.0 V); dusk is 30 minutes without. Until the first dusk after
-// a restart there is no budget and bursts run as before; the low-battery
-// cutoff stays in force regardless.
+// a power loss there is no budget and bursts run as before; the low-battery
+// cutoff stays in force regardless. The day's count and the budget carry over
+// a software restart (a flash, a reboot, a crash). The charge in during the
+// first 10 minutes counts once the day is confirmed.
 // Their gains are mix_kp and mix_ki; the vent banks' are spd_kp and spd_ki. Outputs forced on keep the speed set with the fan
 // command.
 //
@@ -151,6 +156,9 @@ struct Status {
   float nightBudget = NAN;  // Ah the bursts may take tonight, NAN for no budget
   float nightUsed = 0;      // Ah drawn since dusk, the board's own draw included
   float nightAllowed = 0;   // Ah of the budget due by now (pacing)
+  float budgetFromDay = 0;  // Ah, night_frac of the day's charge
+  float budgetFromSoc = 0;  // Ah, the charge above night_soc at dusk
+  float burstNeedAh = 0;    // Ah one burst takes: room a burst needs under the pace
 };
 
 void begin();

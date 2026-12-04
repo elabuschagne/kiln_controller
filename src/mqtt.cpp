@@ -76,6 +76,9 @@ const Control NUMBERS[] = {
     {params::SpdMin, "Fan speed at cutoff", 5, "mdi:speedometer-slow"},
     {params::MixSpdV, "Mixing fans target voltage", 0.05f, "mdi:battery-charging-high"},
     {params::MixSpdMin, "Mixing fans lowest speed", 5, "mdi:speedometer-slow"},
+    {params::NightFrac, "Night budget share of the day's charge", 0.05f, "mdi:weather-night"},
+    {params::NightH, "Night budget spread over", 1, "mdi:clock-time-eight-outline"},
+    {params::NightSoc, "Night budget floor", 5, "mdi:battery-heart-variant"},
     {params::SpdKp, "Vent fans speed P gain", 1, "mdi:tune-variant"},
     {params::SpdKi, "Vent fans speed I gain", 0.05f, "mdi:tune-variant"},
     {params::MixKp, "Mixing fans speed P gain", 1, "mdi:tune-variant"},
@@ -235,6 +238,14 @@ void announceAll() {
   announce("binary_sensor", "battery_critical", "Battery critical", ",\"device_class\":\"problem\"");
   announce("binary_sensor", "condensation_risk", "Condensation likely", ",\"device_class\":\"moisture\"");
   announce("binary_sensor", "condensation_burst", "Condensation vent burst", running);
+  // Nightly budget: the day's net charge, and tonight's budget, use and pace.
+  // The budget and pace are unknown by day and before the first dusk.
+  const String ah = String(",\"unit_of_measurement\":\"Ah\",\"suggested_display_precision\":2") + measurement;
+  announce("binary_sensor", "daytime", "Daytime (panel charging)", ",\"icon\":\"mdi:weather-sunny\"");
+  announce("sensor", "day_charge", "Charge put in today", ah + ",\"icon\":\"mdi:solar-power\"");
+  announce("sensor", "night_budget", "Night budget", ah + ",\"icon\":\"mdi:weather-night\"");
+  announce("sensor", "night_used", "Night budget used", ah + ",\"icon\":\"mdi:battery-arrow-down\"");
+  announce("sensor", "night_allowed", "Night budget due so far", ah + ",\"icon\":\"mdi:clock-outline\"");
   announce("sensor", "kiln_dew_point", "Kiln dew point",
            String(",\"device_class\":\"temperature\",\"unit_of_measurement\":\"°C\",\"suggested_display_precision\":1") +
                measurement);
@@ -349,6 +360,12 @@ void publishState() {
   p += ",\"condensation_risk\":" + String(onOff(c.dewRisk));
   p += ",\"condensation_burst\":" + String(onOff(c.dewBurst));
   p += ",\"kiln_dew_point\":" + json(c.dewValid ? c.dewPoint : NAN, 2);
+  p += ",\"daytime\":" + String(onOff(c.daytime));
+  p += ",\"day_charge\":" + json(c.dayAh, 3);
+  p += ",\"night_budget\":" + json(c.nightBudget, 3);
+  const bool budget = !isnan(c.nightBudget);
+  p += ",\"night_used\":" + json(budget ? c.nightUsed : NAN, 3);
+  p += ",\"night_allowed\":" + json(budget ? c.nightAllowed : NAN, 3);
   p += ",\"surface_margin\":" + json(c.dewValid ? c.surfaceC - c.dewPoint : NAN, 2);
   p += ",\"water_gap\":" + json(c.valid ? c.waterGap : NAN, 2);
   p += ",\"heat_dt\":" + json(c.valid ? c.heatDt : NAN, 2);

@@ -153,6 +153,32 @@ views:
           - type: tile
             entity: binary_sensor.kiln_controller_battery_critical
             name: Absolute limit
+          - type: tile
+            entity: sensor.kiln_controller_charge_put_in_today
+            name: Charge put in today (net)
+          - type: tile
+            entity: sensor.kiln_controller_night_budget
+            name: Tonight's budget
+          - type: tile
+            entity: sensor.kiln_controller_night_budget_used
+            name: Used since dusk
+          - type: tile
+            entity: sensor.kiln_controller_night_budget_due_so_far
+            name: Due by now (pace)
+          - type: history-graph
+            title: Night budget, last 48 hours
+            hours_to_show: 48
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.kiln_controller_charge_put_in_today
+                name: Put in today
+              - entity: sensor.kiln_controller_night_budget
+                name: Budget
+              - entity: sensor.kiln_controller_night_budget_used
+                name: Used
+              - entity: sensor.kiln_controller_night_budget_due_so_far
+                name: Due by now
           - type: history-graph
             title: Battery, last 48 hours
             hours_to_show: 48

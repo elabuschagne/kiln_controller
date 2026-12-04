@@ -136,7 +136,13 @@ void handleStatus(AsyncWebServerRequest* request) {
   j += ",\"dayAh\":" + String(c.dayAh, 3);
   j += ",\"budget\":" + (isnan(c.nightBudget) ? String("null") : String(c.nightBudget, 3));
   j += ",\"used\":" + String(c.nightUsed, 3);
-  j += ",\"allowed\":" + String(c.nightAllowed, 3) + "}";
+  j += ",\"allowed\":" + String(c.nightAllowed, 3);
+  j += ",\"burst\":" + String(c.burstNeedAh, 3);
+  j += ",\"fromDay\":" + String(c.budgetFromDay, 3);
+  j += ",\"fromSoc\":" + String(c.budgetFromSoc, 3);
+  j += ",\"socFloor\":" + String(params::get(params::NightSoc), 0);
+  j += ",\"frac\":" + String(params::get(params::NightFrac), 2);
+  j += ",\"hours\":" + String(params::get(params::NightH), 0) + "}";
   if (c.dewValid) {
     j += ",\"dew\":{\"risk\":";
     j += c.dewRisk ? "true" : "false";

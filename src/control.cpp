@@ -1,5 +1,7 @@
 #include "control.h"
 
+#include <esp_system.h>
+
 #include "battery.h"
 #include "fans.h"
 #include "klog.h"
@@ -45,6 +47,11 @@ uint32_t hardBelowSinceMs = 0;
 bool dewEverRan = false;
 uint32_t dewStartMs = 0;
 uint32_t dewEndMs = 0;
+// What a burst costs at night, measured on the last one that ran long enough
+// (board included), so a burst only starts once a whole one is due.
+constexpr float BURST_A_DEFAULT = 0.75f;
+float burstA = BURST_A_DEFAULT;
+float burstStartUsed = 0;
 uint32_t flushStartMs = 0;
 bool dryLogged = false;  // "keep running on strong heat" logged this run
 bool mixBelow = false;   // battery under mix_off_v while the mixing fans run
@@ -76,6 +83,68 @@ uint32_t chargeSinceMs = 0;
 uint32_t duskMs = 0;
 float duskDayAh = 0;       // the day's net charge at dusk
 bool heldLogged = false;   // "burst held" logged for this wait
+float pendingAh = 0;       // charge in while charging, before the day is confirmed
+float duskSoc = NAN;       // estimated charge at dusk, %
+
+// The day's count and tonight's budget survive a software restart (a flash, a
+// reboot, a crash) in memory the restart leaves alone, but not a power loss,
+// when the battery may have changed. Times are kept as how long ago.
+constexpr uint32_t KEEP_MAGIC = 0x4B4E4231;  // "KNB1"
+struct DayKeep {
+  uint32_t magic;
+  bool daytime, dayEver, duskEver, chargeNow;
+  float dayAh, duskDayAh, nightUsed, pendingAh, duskSoc;
+  uint32_t sinceDuskMs, sinceChargeMs;
+  uint32_t check;
+};
+RTC_NOINIT_ATTR DayKeep keep;
+
+uint32_t keepCheck(const DayKeep& k) {
+  const uint8_t* p = reinterpret_cast<const uint8_t*>(&k);
+  uint32_t h = 2166136261u;
+  for (size_t i = 0; i < offsetof(DayKeep, check); i++) h = (h ^ p[i]) * 16777619u;
+  return h;
+}
+
+void saveDay(uint32_t now) {
+  keep.magic = KEEP_MAGIC;
+  keep.daytime = st.daytime;
+  keep.dayEver = dayEver;
+  keep.duskEver = duskEver;
+  keep.chargeNow = chargeNow;
+  keep.dayAh = st.dayAh;
+  keep.duskDayAh = duskDayAh;
+  keep.nightUsed = st.nightUsed;
+  keep.pendingAh = pendingAh;
+  keep.duskSoc = duskSoc;
+  keep.sinceDuskMs = now - duskMs;
+  keep.sinceChargeMs = now - chargeSinceMs;
+  keep.check = keepCheck(keep);
+}
+
+void restoreDay() {
+  const esp_reset_reason_t r = esp_reset_reason();
+  const bool kept = r == ESP_RST_SW || r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT ||
+                    r == ESP_RST_WDT;
+  if (!kept || keep.magic != KEEP_MAGIC || keep.check != keepCheck(keep)) {
+    keep.magic = 0;
+    return;
+  }
+  const uint32_t now = millis();
+  st.daytime = keep.daytime;
+  dayEver = keep.dayEver;
+  duskEver = keep.duskEver;
+  chargeNow = keep.chargeNow;
+  st.dayAh = keep.dayAh;
+  duskDayAh = keep.duskDayAh;
+  st.nightUsed = keep.nightUsed;
+  pendingAh = keep.pendingAh;
+  duskSoc = keep.duskSoc;
+  duskMs = now - keep.sinceDuskMs;
+  chargeSinceMs = now - keep.sinceChargeMs;
+  klog("[ctl] day count kept over the restart: %s, %+.2f Ah today%s", st.daytime ? "daytime" : "night", st.dayAh,
+       duskEver && !st.daytime ? (String(", ") + String(st.nightUsed, 2) + " Ah used since dusk").c_str() : "");
+}
 
 sensors::Reading reading(uint8_t index) {
   return index < sensors::count() ? sensors::get(index) : sensors::Reading();
@@ -335,6 +404,26 @@ void evaluate() {
   }
 }
 
+// Tonight's budget: the larger of night_frac of the day's charge and the
+// charge above night_soc at dusk. Worked out each time, so a change to the
+// settings applies at once.
+void updateBudget(uint32_t now) {
+  const float frac = params::get(params::NightFrac);
+  st.budgetFromDay = st.budgetFromSoc = 0;
+  if (st.daytime || !duskEver || frac <= 0) {
+    st.nightBudget = NAN;
+    st.nightAllowed = 0;
+    return;
+  }
+  st.budgetFromDay = frac * max(0.0f, duskDayAh);
+  if (!isnan(duskSoc)) {
+    st.budgetFromSoc = max(0.0f, duskSoc - params::get(params::NightSoc)) / 100 * params::get(params::BatAh);
+  }
+  st.nightBudget = max(st.budgetFromDay, st.budgetFromSoc);
+  const float share = (now - duskMs) / 3600000.0f / params::get(params::NightH);
+  st.nightAllowed = st.nightBudget * min(1.0f, share);
+}
+
 // Day, dusk and the night's budget for the condensation bursts; see the notes
 // in control.h. Runs before evaluateDew().
 void evaluateBudget() {
@@ -346,7 +435,11 @@ void evaluateBudget() {
     if (charging != chargeNow) {
       chargeNow = charging;
       chargeSinceMs = now;
+      pendingAh = 0;
     }
+    // Charge while the day is not yet confirmed is kept aside and counted once
+    // it is, so the first DAY_START_MS are not lost.
+    if (!st.daytime && charging) pendingAh += b.amps * hours;
     if (dayEver) st.dayAh += b.amps * hours;
     if (!st.daytime && duskEver) st.nightUsed += max(0.0f, -b.amps) * hours;
 
@@ -354,7 +447,8 @@ void evaluateBudget() {
       const bool newDay = !dayEver || now - duskMs >= NEW_DAY_AFTER_MS;
       st.daytime = true;
       dayEver = true;
-      if (newDay) st.dayAh = 0;
+      if (newDay) st.dayAh = pendingAh;  // otherwise already in the running count
+      pendingAh = 0;
       if (newDay) {
         klog("[ctl] day starts: the panel is charging (%.2f V, %+.2f A)", b.volts, b.amps);
       } else {
@@ -366,24 +460,20 @@ void evaluateBudget() {
       duskEver = true;
       duskMs = now;
       duskDayAh = st.dayAh;
+      duskSoc = b.soc;
       st.nightUsed = 0;
       heldLogged = false;
-      const float frac = params::get(params::NightFrac);
-      klog("[ctl] dusk: the day put in %+.2f Ah net; tonight may take %.2f Ah (the board itself included), spread over %.0f h",
-           duskDayAh, frac > 0 ? frac * max(0.0f, duskDayAh) : 0.0f, params::get(params::NightH));
+      updateBudget(now);
+      klog("[ctl] dusk: the day put in %+.2f Ah net, the battery is at about %.0f %%; tonight may take %.2f Ah (the "
+           "board itself included; %.2f Ah from the day's charge, %.2f Ah above night_soc), spread over %.0f h",
+           duskDayAh, isnan(duskSoc) ? -1.0f : duskSoc, isnan(st.nightBudget) ? 0.0f : st.nightBudget, st.budgetFromDay,
+           st.budgetFromSoc, params::get(params::NightH));
     }
   }
 
-  // Worked out each time, so a change to night_frac or night_h applies at once.
-  const float frac = params::get(params::NightFrac);
-  if (st.daytime || !duskEver || frac <= 0) {
-    st.nightBudget = NAN;
-    st.nightAllowed = 0;
-  } else {
-    st.nightBudget = frac * max(0.0f, duskDayAh);
-    const float share = (now - duskMs) / 3600000.0f / params::get(params::NightH);
-    st.nightAllowed = st.nightBudget * min(1.0f, share);
-  }
+  updateBudget(now);
+  st.burstNeedAh = burstA * params::get(params::DewRun) / 3600.0f;
+  saveDay(now);
 }
 
 void endBurst(const char* why) {
@@ -391,6 +481,14 @@ void endBurst(const char* why) {
   st.dewBurst = false;
   dewEndMs = millis();
   dewEverRan = true;
+  // Learn the burst's draw from the night's count, if it ran at night for at
+  // least two minutes and did not straddle dusk.
+  const float secs = (dewEndMs - dewStartMs) / 1000.0f;
+  const float used = st.nightUsed - burstStartUsed;
+  if (!st.daytime && !isnan(st.nightBudget) && secs >= 120 && used > 0) {
+    const float a = used / (secs / 3600.0f);
+    if (a >= 0.1f && a <= 5.0f) burstA = a;
+  }
   klog("[ctl] condensation burst ends: %s", why);
 }
 
@@ -457,12 +555,15 @@ void evaluateDew() {
   const battery::Reading b = battery::get();
   if (fans::isOn(fans::Bank::Left) || fans::isOn(fans::Bank::Right)) return;
   if (!b.ok || b.volts < params::get(params::DewMinV)) return;
-  // Nightly budget: none left, or ahead of the pace.
-  if (!isnan(st.nightBudget) && (st.nightUsed >= st.nightBudget || st.nightUsed > st.nightAllowed)) {
+  // Nightly budget: a burst only starts once a whole one fits in the share due
+  // by now, so none runs straight after dusk on credit, and none starts only to
+  // be cut short when the budget runs out.
+  if (!isnan(st.nightBudget) && st.nightUsed + st.burstNeedAh > st.nightAllowed) {
     if (!heldLogged) {
       heldLogged = true;
-      klog("[ctl] condensation burst held: %.2f Ah of tonight's %.2f Ah used, %.2f Ah due by now",
-           st.nightUsed, st.nightBudget, st.nightAllowed);
+      klog("[ctl] condensation burst held: %.2f Ah of tonight's %.2f Ah used, %.2f Ah due by now, a burst takes "
+           "about %.2f Ah",
+           st.nightUsed, st.nightBudget, st.nightAllowed, st.burstNeedAh);
     }
     return;
   }
@@ -470,6 +571,7 @@ void evaluateDew() {
 
   st.dewBurst = true;
   dewStartMs = now;
+  burstStartUsed = st.nightUsed;
   klog("[ctl] condensation burst starts: coldest surface ~%.1f C (from %s) is %.1f C above the kiln dew point "
        "%.1f C (water gap %.1f g/m3, battery %.2f V)",
        st.surfaceC, st.surfaceFrom, spare, st.dewPoint, st.waterGap, b.volts);
@@ -640,7 +742,10 @@ void apply() {
 
 namespace control {
 
-void begin() { changedMs = millis(); }
+void begin() {
+  changedMs = millis();
+  restoreDay();
+}
 
 void loop() {
   const uint32_t now = millis();
