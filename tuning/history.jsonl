@@ -1,0 +1,4 @@
+{"date": "2026-12-08", "time": "13:30", "p": "hot_on_dt", "from": 8, "to": 3, "why": "Dry outside air, battery full, vent fans idle on a 5 C hotbox lead (set by hand at the user's request)"}
+{"date": "2026-12-08", "time": "14:10", "p": "out_close_dt", "from": null, "to": 2, "why": "New in firmware 0.36.0: run on dry outside air within 2 C of the kiln while charging"}
+{"date": "2026-12-18", "time": "17:50", "p": "mix_rest", "from": 100, "to": 900, "why": "Mixing fans restarted about 40 times on each weak-sun afternoon (14-15 Dec)"}
+{"date": "2026-12-18", "time": "17:50", "p": "fan_on_gap", "from": 1.5, "to": 1.0, "why": "18 Dec: battery full, hotbox 3-6 C over the kiln, gap 1.2-1.5 just under fan_on_gap: nothing ran"}
