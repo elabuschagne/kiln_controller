@@ -80,6 +80,7 @@ const Def DEFS[params::Count] = {
     {"night_frac", 0.75f, 0.0f, 2.0f, "", "nightly budget: the night may take this share of the charge the day put in (net, as counted at the shunt), everything drawn after dusk counted, the board's own draw included; condensation bursts only run within it, so the battery keeps some of each sunny day and can work its way up to full. 0 turns the budget off"},
     {"night_h", 14.0f, 1.0f, 24.0f, "h", "nightly budget: spread over about this many hours from dusk, so the bursts last until dawn instead of using it up early"},
     {"night_soc", 80.0f, 0.0f, 100.0f, "%", "nightly budget: at least the charge above this level at dusk (from the estimate and bat_ah), for when the battery is too full to take much in by day; 100 turns this off"},
+    {"out_close_dt", 2.0f, -1.0f, 20.0f, "C", "mild dry air: while the panel is charging (13.0 V and up), the fans also run when the outside air is drier than the kiln air (fan_on_gap / fan_off_gap) and at most this much colder than the kiln, however little the hotbox adds, since such air takes water out without cooling the kiln; with the fans running they keep going within 1 C more. A negative value turns this off"},
 };
 
 Preferences prefs;

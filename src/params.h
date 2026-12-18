@@ -74,6 +74,7 @@ enum Id : uint8_t {
   NightFrac,
   NightH,
   NightSoc,
+  OutCloseDt,
   Count,
 };
 

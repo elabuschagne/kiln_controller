@@ -70,6 +70,7 @@ const Control NUMBERS[] = {
     {params::HotOffBatDt, "Hotbox lead to stop on battery", 0.5f, "mdi:battery-arrow-down-outline"},
     {params::HeatDryDt, "Strong heat lead", 0.5f, "mdi:white-balance-sunny"},
     {params::HeatDrySpare, "Strong heat dew spare", 0.5f, "mdi:water-thermometer-outline"},
+    {params::OutCloseDt, "Mild dry air: outside at most this colder", 0.5f, "mdi:weather-windy"},
     {params::HotMax, "Hotbox limit", 1, "mdi:thermometer-alert"},
     {params::SpdV, "Battery voltage for full speed", 0.05f, "mdi:battery-charging-high"},
     {params::SpdBat, "Fan speed on battery", 5, "mdi:speedometer-medium"},

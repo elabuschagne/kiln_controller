@@ -306,6 +306,7 @@ void evaluate() {
   }
   if (!st.want) {
     st.heatDrying = false;
+    st.mildDry = false;
     dryLogged = false;
   }
 
@@ -330,7 +331,10 @@ void evaluate() {
   // While the panel covers the fans, any heat is worth moving; on the battery
   // only a worthwhile lead is.
   const battery::Reading bat = battery::get();
-  const bool charging = bat.ok && bat.volts >= CHARGING_V;
+  // Judged on the smoothed voltage: under the charge controller a single
+  // reading can dip below CHARGING_V while the panel still covers the fans,
+  // which stopped runs on the battery rules (17 Dec 2026).
+  const bool charging = bat.ok && (isnan(vSmooth) ? bat.volts : vSmooth) >= CHARGING_V;
   const float heatOffSolar = params::get(params::HotOffDt);
   const float heatOff = !st.hotbox ? heatOn / 2
                         : charging ? heatOffSolar
@@ -341,6 +345,10 @@ void evaluate() {
   const float dryDt = params::get(params::HeatDryDt);
   const bool dryEnabled = st.hotbox && dryDt > 0;
   const float drySpare = kiln.tempC - st.inletDew;
+  // Mild dry air (see control.h): outside air about as warm as the kiln.
+  const float closeDt = params::get(params::OutCloseDt);
+  const bool mildAir = closeDt >= 0 && outside.ok && charging;
+  const float outLag = kiln.tempC - outside.tempC;  // how much colder the outside air is
 
   if (st.want) {
     const bool gapOk = st.waterGap >= params::get(params::FanOffGap);
@@ -358,10 +366,17 @@ void evaluate() {
         return;
       }
     }
+    const bool mildKeep = gapOk && mildAir && outLag <= closeDt + 1.0f;
     if (gapOk && heatOk) {
       st.heatDrying = false;
+      st.mildDry = false;
       st.why = "kiln air is wetter than the incoming air and there is heat";
+    } else if (mildKeep) {
+      st.heatDrying = false;
+      st.mildDry = true;
+      st.why = "mild dry air: the outside air is drier than the kiln air and about as warm, and the panel is charging";
     } else if (dryKeep) {
+      st.mildDry = false;
       // Once per run: near fan_off_gap the reason can flip back and forth.
       if (!dryLogged) klog("[ctl] fans keep running on strong heat (kiln %.1f C above the incoming dew point)", drySpare);
       dryLogged = true;
@@ -385,7 +400,9 @@ void evaluate() {
     // no outside sensor, a short flush brings in fresh air so the hotbox
     // reading shows what the fans would really bring in.
     const bool stale = !everChanged || heldS >= params::get(params::FlushRest);
-    if (!(gapOk && heatOk) && !dryOk) {
+    const bool mildOk = gapOk && mildAir && outLag <= closeDt;
+    st.mildDry = false;
+    if (!(gapOk && heatOk) && !dryOk && !mildOk) {
       if (!gapOk && heatOk && st.gapFromHotbox && params::get(params::FlushRun) > 0 && stale) {
         st.flushing = true;
         flushStartMs = millis();
@@ -399,6 +416,9 @@ void evaluate() {
       st.why = "finishing the minimum rest time";
     } else if (gapOk && heatOk) {
       decide(true, "kiln air is wetter than the incoming air and there is heat");
+    } else if (mildOk) {
+      st.mildDry = true;
+      decide(true, "mild dry air: the outside air is drier than the kiln air and about as warm, and the panel is charging");
     } else {
       st.heatDrying = true;
       decide(true, "strong heat: the hot incoming air dries the wood even though it holds more water");

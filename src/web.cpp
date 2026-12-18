@@ -131,6 +131,8 @@ void handleStatus(AsyncWebServerRequest* request) {
   j += c.flushing ? "true" : "false";
   j += ",\"heatDry\":";
   j += c.heatDrying ? "true" : "false";
+  j += ",\"mildDry\":";
+  j += c.mildDry ? "true" : "false";
   j += ",\"night\":{\"day\":";
   j += c.daytime ? "true" : "false";
   j += ",\"dayAh\":" + String(c.dayAh, 3);

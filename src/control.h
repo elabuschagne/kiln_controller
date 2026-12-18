@@ -37,6 +37,14 @@
 // at least heat_dry_spare above the incoming air's dew point; a cold kiln that
 // the air has not warmed by then would keep condensing the incoming water.
 //
+// Mild dry air: with an outside sensor and the panel charging (13.0 V and
+// up), the fans also run when the water gap says yes and the outside air is
+// at most out_close_dt colder than the kiln, however little the hotbox adds:
+// such air takes water out without cooling the kiln, and the panel pays for
+// it. Running, they keep going while the gap holds (fan_off_gap) and the
+// outside air is within out_close_dt + 1 C. On the battery this rule does
+// not apply.
+//
 // A hotbox above hot_max runs the fans whatever the rest says. Both banks
 // always switch together. All thresholds are tuning parameters (params.h).
 //
@@ -142,6 +150,7 @@ struct Status {
   bool flushing = false;       // a test flush is running (see the notes above)
   float inletDew = 0;          // C, dew point of the incoming air
   bool heatDrying = false;     // the fans run on the strong heat rule, not the water gap
+  bool mildDry = false;        // the fans run on the mild dry air rule (out_close_dt)
   bool speedAuto = false;      // spd_auto is on
   uint8_t ventSpeed = 100;     // % the vent banks on auto run at under spd_auto
   uint8_t mixSpeed = 100;      // % the mixing fans on auto run at under spd_auto
