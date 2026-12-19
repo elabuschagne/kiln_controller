@@ -17,6 +17,12 @@ appeared on the wood. Power costs nothing. Firmware 0.37.x-mains:
   apply.
 - Mixing fans run all the time; every fan at full speed.
 - The battery columns in the history now read the 12 V bus (`busV*`).
+- **The hotbox is the heater.** Its air is what flows into the kiln, so the
+  temperature that matters is the hotbox over the kiln (`hotLeadVentAvg`),
+  not the outside temperature. Its water starts as the outside air's, plus
+  any condensate evaporating off the hotbox: `hotExtraVentAvg` tracks that
+  and should fall toward 0 as the hotbox dries out (on 19 Dec still air in
+  the hotbox held about 3 g/m3 more than outside).
 
 ## Steps
 
@@ -43,7 +49,7 @@ appeared on the wood. Power costs nothing. Firmware 0.37.x-mains:
 5. Write the records:
    - Append one line to `tuning/days.jsonl`: `{"date", "fw", "ventH",
      "ventGapH", "ventWetGapH", "idleDryH", "rh85H", "kilnRH", "kilnG",
-     "kilnGFirst", "kilnGLast", "kilnOverOutT", "kilnTFirst", "kilnTLast", "hotWetH", "busVAllFans", "params"` (the
+     "kilnGFirst", "kilnGLast", "hotLeadVentAvg", "hotExtraVentAvg", "kilnTFirst", "kilnTLast", "hotWetH", "busVAllFans", "params"` (the
      tuned settings in effect yesterday, from `tuned` before your changes)`,
      "summary", "changes": [{p, from, to, why}]}`.
    - In the doc's "Daily evaluations, mains" table, insert a row right below
@@ -80,8 +86,9 @@ or more (`rh85H`), kiln water content (`kilnG`) falling over the days;
   decide over the coming days how to weigh pile heat against lower humidity.
   Until history.jsonl or the doc records that decision, do not change
   `cold_stop_dt` or `fan_off_gap`. Instead give the trade-off in each day's
-  summary: kiln temperature kept over outside (`kilnOverOutT`, and
-  `kilnTFirst` → `kilnTLast`), kiln humidity (`kilnRH`, `rh85H`) and water
+  summary: heat brought in (`hotLeadVentAvg`), the pile's temperature trend
+  (`kilnTFirst` → `kilnTLast`, `kilnTMin`/`kilnTMax`), the hotbox drying out
+  (`hotExtraVentAvg`), kiln humidity (`kilnRH`, `rh85H`) and water
   removed (`ventGapH`, `kilnGFirst` → `kilnGLast`), and say which way the
   day's numbers point. `wet_stop_gap`, `fan_min_run` and `fan_min_rest` you
   may tune as below.
