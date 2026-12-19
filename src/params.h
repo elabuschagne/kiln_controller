@@ -75,6 +75,8 @@ enum Id : uint8_t {
   NightH,
   NightSoc,
   OutCloseDt,
+  WetStopGap,
+  ColdStopDt,
   Count,
 };
 

@@ -30,6 +30,7 @@ bool overTemp = false;
 bool wasAutomatic = false;
 bool wasMixAutomatic = false;
 uint32_t leftOnMs = 0;
+float hotGap = NAN;  // g/m3, hotbox water over the drier of the outside and kiln air
 
 sensors::Reading reading(uint8_t index) {
   return index < sensors::count() ? sensors::get(index) : sensors::Reading();
@@ -44,8 +45,9 @@ void decide(bool want, const char* why) {
   st.why = why;
   changedMs = millis();
   everChanged = true;
-  klog("[ctl] fans %s%s: %s (water gap %.1f g/m3, kiln %.1f C over outside)", st.automatic ? "" : "would ",
-       want ? "start" : "stop", why, st.waterGap, st.heatDt);
+  klog("[ctl] fans %s%s: %s (water gap %.1f g/m3, hotbox %.1f g/m3 over the drier air, %s %.1f C)",
+       st.automatic ? "" : "would ", want ? "start" : "stop", why, st.waterGap, isnan(hotGap) ? 0.0f : hotGap,
+       st.hotbox ? "hotbox over kiln" : "kiln over outside", st.heatDt);
 }
 
 void evaluate() {
@@ -54,7 +56,7 @@ void evaluate() {
   const sensors::Reading hot = reading(HOTBOX);
 
   st.valid = kiln.ok && outside.ok;
-  st.hotbox = false;  // heatDt is always kiln over outside here
+  st.hotbox = hot.ok && kiln.ok;  // heatDt is hotbox over kiln, else kiln over outside
   st.gapFromHotbox = false;
 
   if (hot.ok) {
@@ -68,9 +70,13 @@ void evaluate() {
   if (st.valid) {
     st.waterGap = control::waterContent(kiln.tempC, kiln.humidity) -
                   control::waterContent(outside.tempC, outside.humidity);
-    st.heatDt = kiln.tempC - outside.tempC;
+    st.heatDt = st.hotbox ? hot.tempC - kiln.tempC : kiln.tempC - outside.tempC;
     st.inletDew = control::dewPoint(outside.tempC, outside.humidity);
   }
+  hotGap = st.valid && hot.ok ? control::waterContent(hot.tempC, hot.humidity) -
+                                    min(control::waterContent(kiln.tempC, kiln.humidity),
+                                        control::waterContent(outside.tempC, outside.humidity))
+                              : NAN;
 
   // Condensation risk, for the page and Home Assistant only: the coldest
   // inside surface is taken as the hotbox air (against the roof), else the
@@ -99,22 +105,38 @@ void evaluate() {
     return;
   }
 
+  // Venting is the default. It only stops when the outside air is much
+  // wetter than the kiln air, or the hotbox much colder than the kiln while
+  // the outside air is no drier; each clears at half its threshold.
   const uint32_t heldS = (millis() - changedMs) / 1000;
+  const float wetStop = params::get(params::WetStopGap), coldStop = params::get(params::ColdStopDt);
+  const float wetLimit = st.want ? -wetStop : -wetStop / 2;
+  const float coldLimit = st.want ? -coldStop : -coldStop / 2;
+  const bool tooWet = st.waterGap <= wetLimit;
+  // Dry air beats warm air: losing some heat is worth it while the outside
+  // air takes water out, so the cold check only applies when it does not.
+  const bool dryIn = st.waterGap >= params::get(params::FanOffGap);
+  const bool tooCold = st.hotbox && st.heatDt <= coldLimit && !dryIn;
+  const char* stop = tooWet ? "outside air is much wetter than the kiln air"
+                     : tooCold ? "hotbox is much colder than the kiln and the outside air is no drier"
+                               : nullptr;
   if (st.want) {
-    if (st.waterGap >= params::get(params::FanOffGap)) {
-      st.why = "kiln air holds more water than the outside air";
+    if (!stop) {
+      st.why = !isnan(hotGap) && hotGap >= params::get(params::FanOffGap)
+                   ? "venting; the hotbox air holds more water than the outside or kiln air"
+                   : "venting: the outside air is not much wetter and the hotbox not much colder";
     } else if (heldS < params::get(params::FanMinRun)) {
       st.why = "finishing the minimum run time";
     } else {
-      decide(false, "outside air is no drier than the kiln air");
+      decide(false, stop);
     }
   } else {
-    if (st.waterGap < params::get(params::FanOnGap)) {
-      st.why = "outside air is not dry enough compared with the kiln air";
+    if (stop) {
+      st.why = stop;
     } else if (everChanged && heldS < params::get(params::FanMinRest)) {
       st.why = "finishing the minimum rest time";
     } else {
-      decide(true, "kiln air holds more water than the outside air");
+      decide(true, "venting: the outside air is not much wetter and the hotbox not much colder");
     }
   }
 }

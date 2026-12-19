@@ -81,6 +81,8 @@ const Def DEFS[params::Count] = {
     {"night_h", 14.0f, 1.0f, 24.0f, "h", "nightly budget: spread over about this many hours from dusk, so the bursts last until dawn instead of using it up early"},
     {"night_soc", 80.0f, 0.0f, 100.0f, "%", "nightly budget: at least the charge above this level at dusk (from the estimate and bat_ah), for when the battery is too full to take much in by day; 100 turns this off"},
     {"out_close_dt", 2.0f, -1.0f, 20.0f, "C", "mild dry air: while the panel is charging (13.0 V and up), the fans also run when the outside air is drier than the kiln air (fan_on_gap / fan_off_gap) and at most this much colder than the kiln, however little the hotbox adds, since such air takes water out without cooling the kiln; with the fans running they keep going within 1 C more. A negative value turns this off"},
+    {"wet_stop_gap", 1.0f, 0.0f, 20.0f, "g/m3", "mains build: the vent fans stop when the outside air holds this much more water than the kiln air, and may start again once that is down to half"},
+    {"cold_stop_dt", 3.0f, 0.0f, 30.0f, "C", "mains build: the vent fans stop when the hotbox is this much colder than the kiln and the outside air is not at least fan_off_gap drier than the kiln air (cold, dry air is worth the lost heat), and may start again once that is down to half"},
 };
 
 Preferences prefs;

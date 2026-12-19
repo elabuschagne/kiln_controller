@@ -10,12 +10,24 @@
 //
 //   Sensor 1: outside air at the fan inlet
 //   Sensor 2: kiln air
-//   Sensor 3: hotbox (optional; only for hot_max and the condensation display)
+//   Sensor 3: hotbox (optional)
 //
-// Vent fans: they start when the kiln air holds fan_on_gap g/m3 more water
-// than the outside air and stop when that gap falls below fan_off_gap, with
-// fan_min_run and fan_min_rest. Heat, the battery and the time of day play no
-// part. Without a kiln or outside reading they run, as moving air is the safe
+// Vent fans run by default, bringing in fresh air and pushing out the cold,
+// stale air that pools at the bottom of the pile below the kiln probe. They
+// stop only when:
+//
+//   - the outside air holds wet_stop_gap g/m3 more water than the kiln air
+//     (they may start again once that is down to half), or
+//   - the hotbox is cold_stop_dt colder than the kiln (again clearing at
+//     half) and the outside air is not at least fan_off_gap drier than the
+//     kiln air: cold, dry air is worth the lost heat. With no hotbox sensor
+//     this check is skipped.
+//
+// fan_min_run and fan_min_rest apply. A hotbox holding more water than the
+// outside or kiln air (condensate evaporating, say) is flushed by the same
+// running fans; the reason shown says so.
+//
+// The battery and the time of day play no part. Without a kiln or outside reading they run, as moving air is the safe
 // side against mould. A hotbox above hot_max runs them whatever the rest says.
 // Both banks always switch together.
 //
