@@ -81,6 +81,13 @@ or more (`rh85H`), kiln water content (`kilnG`) falling over the days;
 (b) as much water removed as possible (`ventGapH` high, `ventWetGapH` and
 `idleDryH` low); (c) no flapping (vent starts in the log's `events`).
 
+- **Settling period: no changes on runs before 2026-12-22.** From 19 Dec
+  afternoon the mixing fans run all the time and the vent fans flat out: they
+  stir up cold, wet pockets that used to sit unmeasured (the kiln sensor
+  hangs mid-pile), and the hotbox is still drying out its condensate. Early
+  readings can look worse than the true picture. Until then just record the
+  day and describe the trends (kiln RH and water content, hotbox drying out,
+  hotbox lead), without judging the rules on them.
 - **Heat versus dryness is the user's call (from 19 Dec, until they decide).**
   Venting cold, dry air dries the wood but cools the pile; the user will
   decide over the coming days how to weigh pile heat against lower humidity.
