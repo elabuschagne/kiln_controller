@@ -142,6 +142,10 @@ def main():
             "kilnGFirst": round(d["kilnG"][0], 2) if d["kilnG"] else None,
             "kilnGLast": round(d["kilnG"][-1], 2) if d["kilnG"] else None,
             "kilnRH": avg("kilnRH"), "outRH": avg("outRH"), "kilnT": avg("kilnT"), "outT": avg("outT"),
+            "kilnTMin": min(d["kilnT"]) if d["kilnT"] else None,
+            "kilnTMax": max(d["kilnT"]) if d["kilnT"] else None,
+            "kilnOverOutT": round(sum(k - o for k, o in zip(d["kilnT"], d["outT"])) / len(d["kilnT"]), 2) if d["kilnT"] else None,
+            "kilnTFirst": d["kilnT"][0] if d["kilnT"] else None, "kilnTLast": d["kilnT"][-1] if d["kilnT"] else None,
             "hotLeadAvg": avg("hotLead"), "busVMin": min(d["busV"]) if d["busV"] else None,
             "busVAllFans": avg("busVFans"), "ampsAvg": avg("amps"),
             "events": d.get("events", {}),
@@ -162,6 +166,7 @@ def main():
             "kilnGFirst/kilnGLast": "kiln water content at the day's first and last reading, g/m3",
             "busV": "the INA226 now reads the 12 V mains bus, not a battery; busVAllFans is the average with every fan on",
             "ampsAvg": "average current drawn from the supply",
+            "kilnOverOutT": "average kiln temperature over outside, C: the pile heat kept; kilnTFirst/kilnTLast show its trend",
         },
         "days": out_days,
     }, sys.stdout, indent=1)

@@ -43,7 +43,7 @@ appeared on the wood. Power costs nothing. Firmware 0.37.x-mains:
 5. Write the records:
    - Append one line to `tuning/days.jsonl`: `{"date", "fw", "ventH",
      "ventGapH", "ventWetGapH", "idleDryH", "rh85H", "kilnRH", "kilnG",
-     "kilnGFirst", "kilnGLast", "hotWetH", "busVAllFans", "params"` (the
+     "kilnGFirst", "kilnGLast", "kilnOverOutT", "kilnTFirst", "kilnTLast", "hotWetH", "busVAllFans", "params"` (the
      tuned settings in effect yesterday, from `tuned` before your changes)`,
      "summary", "changes": [{p, from, to, why}]}`.
    - In the doc's "Daily evaluations, mains" table, insert a row right below
@@ -75,6 +75,16 @@ or more (`rh85H`), kiln water content (`kilnG`) falling over the days;
 (b) as much water removed as possible (`ventGapH` high, `ventWetGapH` and
 `idleDryH` low); (c) no flapping (vent starts in the log's `events`).
 
+- **Heat versus dryness is the user's call (from 19 Dec, until they decide).**
+  Venting cold, dry air dries the wood but cools the pile; the user will
+  decide over the coming days how to weigh pile heat against lower humidity.
+  Until history.jsonl or the doc records that decision, do not change
+  `cold_stop_dt` or `fan_off_gap`. Instead give the trade-off in each day's
+  summary: kiln temperature kept over outside (`kilnOverOutT`, and
+  `kilnTFirst` → `kilnTLast`), kiln humidity (`kilnRH`, `rh85H`) and water
+  removed (`ventGapH`, `kilnGFirst` → `kilnGLast`), and say which way the
+  day's numbers point. `wet_stop_gap`, `fan_min_run` and `fan_min_rest` you
+  may tune as below.
 - **Let a change settle.** Judge a change after 2-3 days with it, against
   days with similar outside air (`outT`, `outRH`). apply.py already blocks
   changing a setting within 3 days of its last change.
