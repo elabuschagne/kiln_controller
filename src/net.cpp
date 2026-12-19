@@ -87,6 +87,8 @@ void onConnected() {
 
 // Whether the night radio schedule applies now.
 bool nightRadioDue() {
+  // Mains build: no battery to save, the radio stays on.
+  return false;
   if (params::get(params::NightRadio) < 0.5f) return false;
   const time_t t = time(nullptr);
   if (t < 1700000000) return false;  // no clock yet

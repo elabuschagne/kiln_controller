@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "0.36.1"
+#define FW_VERSION "0.37.0-mains"
 
 // ---- Pins ----
 // Reserved for later: battery/solar ADC 34/35, tach mux select 16-19,
