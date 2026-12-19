@@ -2,3 +2,5 @@
 {"date": "2026-12-08", "time": "14:10", "p": "out_close_dt", "from": null, "to": 2, "why": "New in firmware 0.36.0: run on dry outside air within 2 C of the kiln while charging"}
 {"date": "2026-12-18", "time": "17:50", "p": "mix_rest", "from": 100, "to": 900, "why": "Mixing fans restarted about 40 times on each weak-sun afternoon (14-15 Dec)"}
 {"date": "2026-12-18", "time": "17:50", "p": "fan_on_gap", "from": 1.5, "to": 1.0, "why": "18 Dec: battery full, hotbox 3-6 C over the kiln, gap 1.2-1.5 just under fan_on_gap: nothing ran"}
+{"date": "2026-12-19", "time": "14:40", "p": "fan_off_gap", "from": 0.7, "to": 0.2, "why": "by hand: mains supply fitted after mould; venting no longer costs battery"}
+{"date": "2026-12-19", "time": "14:40", "p": "fan_on_gap", "from": 1.0, "to": 0.4, "why": "by hand: mains supply fitted (fan_on_gap is unused from 0.37.2-mains)"}

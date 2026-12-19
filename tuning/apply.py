@@ -8,7 +8,6 @@ Refuses anything outside these rules, so the unattended job cannot step past the
     the current value (a revert to the value before the last change counts as one step);
   - at most 2 changes per local day;
   - the same setting not again within 3 days of its last change;
-  - fan_on_gap stays at least 0.2 above fan_off_gap.
 Every applied change is read back from the board and appended to tuning/history.jsonl.
 """
 import datetime as dt
@@ -23,16 +22,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HISTORY = os.path.join(HERE, "history.jsonl")
 
 # name: (lo, hi, step)
-LIMITS = {
-    "fan_on_gap": (0.6, 2.0, 0.2),
-    "fan_off_gap": (0.3, 1.2, 0.1),
-    "hot_on_dt": (2, 10, 1),
-    "hot_off_bat_dt": (3, 8, 1),
-    "out_close_dt": (0, 5, 1),
-    "mix_rest": (300, 1800, 300),
-    "mix_alone_dt": (3, 10, 1),
-    "mix_on_v": (13.9, 14.5, 0.1),
-    "spd_v": (14.2, 14.6, 0.1),
+LIMITS = {  # mains build (0.37.x-mains)
+    "wet_stop_gap": (0.4, 3.0, 0.2),
+    "cold_stop_dt": (1, 10, 1),
+    "fan_off_gap": (0.1, 0.8, 0.1),
+    "fan_min_run": (120, 1800, 300),
+    "fan_min_rest": (120, 1800, 300),
 }
 MAX_PER_DAY = 2
 SPACING_DAYS = 3
@@ -79,10 +74,6 @@ def check(name, value, cur):
         last = dt.date.fromisoformat(mine[-1]["date"])
         if (today - last).days < SPACING_DAYS:
             return f"{name} last changed {last}, less than {SPACING_DAYS} days ago"
-    if name == "fan_on_gap" and value < cur["fan_off_gap"] + 0.2 - 1e-6:
-        return "fan_on_gap must stay at least 0.2 above fan_off_gap"
-    if name == "fan_off_gap" and value > cur["fan_on_gap"] - 0.2 + 1e-6:
-        return "fan_off_gap must stay at least 0.2 below fan_on_gap"
     return None
 
 
