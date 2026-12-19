@@ -69,7 +69,7 @@ def main():
         d = days.setdefault(day_of(ts), dict(
             rows=0, ventH=0.0, mixH=0.0, ventGapH=0.0, ventWetGapH=0.0, idleDryH=0.0,
             rh80H=0.0, rh85H=0.0, rh90H=0.0, hotWetH=0.0, gaps=[], kilnG=[], kilnRH=[], outT=[], kilnT=[],
-            outRH=[], hotLead=[], hotLeadVent=[], hotExtraVent=[], busV=[], busVFans=[], amps=[]))
+            outRH=[], hotLead=[], hotLeadVent=[], hotExtraVent=[], woodGapVent=[], busV=[], busVFans=[], amps=[]))
         vent = max(r[7] or 0, r[8] or 0)
         kg, og = water(r[2], r[3]), water(r[0], r[1])
         gap = kg - og
@@ -90,6 +90,7 @@ def main():
             if vent > 0:
                 d["hotLeadVent"].append(r[4] - r[2])
                 d["hotExtraVent"].append(water(r[4], r[5]) - og)
+                d["woodGapVent"].append(kg - water(r[4], r[5]))
             if water(r[4], r[5]) - min(kg, og) >= HOTBOX_WET:
                 d["hotWetH"] += step_h
         if r[6] is not None:
@@ -150,7 +151,8 @@ def main():
             "kilnOverOutT": round(sum(k - o for k, o in zip(d["kilnT"], d["outT"])) / len(d["kilnT"]), 2) if d["kilnT"] else None,
             "kilnTFirst": d["kilnT"][0] if d["kilnT"] else None, "kilnTLast": d["kilnT"][-1] if d["kilnT"] else None,
             "hotLeadAvg": avg("hotLead"), "hotLeadVentAvg": avg("hotLeadVent"),
-            "hotExtraVentAvg": avg("hotExtraVent"), "busVMin": min(d["busV"]) if d["busV"] else None,
+            "hotExtraVentAvg": avg("hotExtraVent"), "woodGapVentAvg": avg("woodGapVent"),
+            "woodGapVentH": round(sum(max(g, 0) for g in d["woodGapVent"]) * step_h, 2), "busVMin": min(d["busV"]) if d["busV"] else None,
             "busVAllFans": avg("busVFans"), "ampsAvg": avg("amps"),
             "events": d.get("events", {}),
         })
@@ -172,6 +174,7 @@ def main():
             "ampsAvg": "average current drawn from the supply",
             "kilnOverOutT": "average kiln temperature over outside, C; kilnTFirst/kilnTLast show the pile's temperature trend",
             "hotLeadVentAvg": "hotbox over kiln while venting, C: the hotbox is the heater, as its air is what flows into the kiln",
+            "woodGapVentAvg": "kiln water over hotbox water while venting, g/m3: the hotbox air is what flows in, so this is the water the wood gives off; the direct drying signal. woodGapVentH = that x hours (only positive gaps)",
             "hotExtraVentAvg": "hotbox water over outside water while venting, g/m3: condensate drying out of the hotbox; near 0 once it is dry",
         },
         "days": out_days,

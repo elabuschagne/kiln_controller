@@ -23,6 +23,13 @@ appeared on the wood. Power costs nothing. Firmware 0.37.x-mains:
   any condensate evaporating off the hotbox: `hotExtraVentAvg` tracks that
   and should fall toward 0 as the hotbox dries out (on 19 Dec still air in
   the hotbox held about 3 g/m3 more than outside).
+- **The drying signal** is the kiln air's water over the hotbox air's while
+  venting (`woodGapVentAvg`, `woodGapVentH`): what the wood gives off into
+  the air flowing through. A rise in kiln water content with the fans running
+  is a good sign when this gap is positive (the wood giving up water faster
+  with air moving over it), and a bad one when the extra came in with the
+  hotbox air. Prefer it over `ventGapH` (kiln over outside) while the hotbox
+  is still wet.
 
 ## Steps
 
@@ -49,7 +56,7 @@ appeared on the wood. Power costs nothing. Firmware 0.37.x-mains:
 5. Write the records:
    - Append one line to `tuning/days.jsonl`: `{"date", "fw", "ventH",
      "ventGapH", "ventWetGapH", "idleDryH", "rh85H", "kilnRH", "kilnG",
-     "kilnGFirst", "kilnGLast", "hotLeadVentAvg", "hotExtraVentAvg", "kilnTFirst", "kilnTLast", "hotWetH", "busVAllFans", "params"` (the
+     "kilnGFirst", "kilnGLast", "hotLeadVentAvg", "hotExtraVentAvg", "woodGapVentAvg", "woodGapVentH", "kilnTFirst", "kilnTLast", "hotWetH", "busVAllFans", "params"` (the
      tuned settings in effect yesterday, from `tuned` before your changes)`,
      "summary", "changes": [{p, from, to, why}]}`.
    - In the doc's "Daily evaluations, mains" table, insert a row right below
@@ -78,7 +85,7 @@ appeared on the wood. Power costs nothing. Firmware 0.37.x-mains:
 
 Goal, in order: (a) the kiln air out of mould range: fewer hours at 85 % RH
 or more (`rh85H`), kiln water content (`kilnG`) falling over the days;
-(b) as much water removed as possible (`ventGapH` high, `ventWetGapH` and
+(b) as much water removed as possible (`woodGapVentH` and `ventGapH` high, `ventWetGapH` and
 `idleDryH` low); (c) no flapping (vent starts in the log's `events`).
 
 - **Settling period: no changes on runs before 2026-12-22.** From 19 Dec
