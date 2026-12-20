@@ -102,6 +102,31 @@ drier: the likely cause.
 - The user spotted that a "dry, sunny, fans idle" day meant the heat rules
   were too strict (hot_on_dt 8 → 3, mild dry air rule `out_close_dt`).
 
+## Ideas raised but not built
+
+- Slow, low-speed condensation flush from first light, to stop the hotbox
+  holding dew every morning (6 Nov: a strong-heat start blew in hotbox air at
+  ~17 g/m3 against kiln ~13 as collector dew burnt off). Judge by the hotbox
+  water peak.
+- Dampers against natural convection at night, if measured overnight heat
+  loss justifies them.
+- A low-battery cutoff that adapts to the electronics-box temperature (solar).
+- A fourth SHT40 low in the pile, to measure the cold pocket the kiln sensor
+  misses (mains, 19 Dec).
+- Solar verdict: the real fix for the solar build is a bigger, healthy battery.
+
+## Solar-era details worth knowing
+
+- Charge controller: Wanderer, battery type set to Sealed.
+- The board itself draws ~0.04 A (~0.5 Ah a night), which ate small night
+  budgets whole.
+- Live values at the change to mains (stored on the board, still listed in
+  `/api/params`): hot_on_dt 3, out_close_dt 2, hot_off_bat_dt 6, mix_on_v
+  14.3, mix_off_v 13.6, mix_spd_v 14.4, mix_rest 900, spd_v 14.4, spd/mix
+  floors 30 %, bat_cut_soc 50, bat_cut_v 12.3, bat_ah 7.5, night_frac 0.75,
+  night_soc 80, dew_run 600, dew_relief 0, dew_night 0, night_radio 0,
+  fan_on_gap 1.0 (0.4 since mains; unused by the mains rules).
+
 ## Working with the user on design
 
 The user often thinks aloud ("spitballing"). Treat observations and
