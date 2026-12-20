@@ -18,6 +18,7 @@ Project knowledge lives in the skills under `.claude/skills/`:
 - The user often thinks aloud: discuss observations, offer changes, act only on clear asks.
 - Work in the Orca worktree `C:\Users\myn2\orca\workspaces\kiln_controller\Kiln`, not the Desktop checkout.
 - Check which board you are on before flashing or sending commands; the bench board is often off.
+- New project knowledge goes into these skills (or this file), never into Claude's local memory: the user wants it all in the repository. Edit skills on `elabuschagne/kiln-mains`, then cherry-pick the commit onto `battery-monitor-and-low-power` and `elabuschagne/Kiln` so every checkout has the same skills.
 - Never set `fan_auto` or `mix_auto` without the user's say-so; never propose fan speed floors below 30 %; never suggest covering or insulating the transparent roof.
 
 ## Build and flash
