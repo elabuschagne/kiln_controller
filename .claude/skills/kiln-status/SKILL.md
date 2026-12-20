@@ -11,7 +11,9 @@ Calls sometimes come back empty: retry once or twice before calling it down.
 ## Gather
 
 1. Metrics per local day (the daily job uses the same script):
-   `python tuning/analyze.py` → JSON with `fw`, `control` (want, why, waterGap,
+   `python tuning/analyze.py` from the Orca worktree (`tuning/` lives on
+   `elabuschagne/kiln-mains`; from another checkout use
+   `python C:/Users/myn2/orca/workspaces/kiln_controller/Kiln/tuning/analyze.py`) → JSON with `fw`, `control` (want, why, waterGap,
    heatDt), `tuned` settings, and per day: vent/mix hours, kiln RH and hours at
    80/85/90 % or more, kiln water content (avg, first, last), kiln temperature
    (min, max, first, last), hotbox lead while venting, hotbox water over
