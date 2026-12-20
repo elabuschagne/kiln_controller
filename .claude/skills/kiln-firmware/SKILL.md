@@ -11,14 +11,16 @@ description: Change, build and flash the kiln controller's ESP32 firmware, or ad
   The Desktop checkout `C:\Users\myn2\Desktop\Projects\kiln_controller`
   shares the same repository but is left alone (uncommitted work in one is
   invisible in the other).
-- Branches (linear history, GitHub `elabuschagne/kiln_controller`):
+- Branches (GitHub `elabuschagne/kiln_controller`, public; each line grew from
+  the one below it, and the skill and CLAUDE.md commits are cherry-picked onto
+  all three working branches):
 
   | Branch | What it is |
   |---|---|
   | `elabuschagne/kiln-mains` | **Live on the kiln.** Mains build 0.37.x-mains (12 V / 20 A supply, no battery). Orca worktree. |
   | `elabuschagne/Kiln` | Solar build up to 0.36.1 (battery, charge controller). Dormant. |
   | `battery-monitor-and-low-power` | Solar build to 0.35.3. Desktop checkout. |
-  | `main` | Initial commit. |
+  | `main` | Initial commit only; GitHub's default branch. |
 
   Keep mains-only changes off the solar branches and the other way round.
   Merges are the user's call.
