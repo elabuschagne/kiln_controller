@@ -1,19 +1,37 @@
 # Kiln controller
 
-ESP32 firmware (PlatformIO, Arduino framework) for a solar-powered wood drying kiln: SHT40 sensors, two fan banks, captive-portal WiFi setup and a web admin page.
+ESP32 firmware (PlatformIO, Arduino framework) for a solar wood drying kiln that dries firewood: SHT40 sensors, two vent fan banks and mixing fans, captive-portal WiFi setup and a web admin page. Since 2026-12-19 the kiln runs on a 12 V mains supply with the mains build (branch `elabuschagne/kiln-mains`); the solar/battery build lives on the other branches.
+
+## Skills
+
+Project knowledge lives in the skills under `.claude/skills/`:
+
+- `kiln-status`: check-ins, live readings, how to judge drying
+- `kiln-firmware`: where to work, branches, build, flash, parameters, board commands
+- `kiln-control-design`: the building, air path, sensors, fan rules, the user's decisions and measured results
+- `kiln-tuning-job`: the 08:10 unattended tuning run and its log doc
+- `kiln-home-assistant`: dashboard, MQTT, the HA host
+
+## Always
+
+- Firewood, not lumber: judge everything by water removal; no wood-quality caveats.
+- The user often thinks aloud: discuss observations, offer changes, act only on clear asks.
+- Work in the Orca worktree `C:\Users\myn2\orca\workspaces\kiln_controller\Kiln`, not the Desktop checkout.
+- Check which board you are on before flashing or sending commands; the bench board is often off.
+- Never set `fan_auto` or `mix_auto` without the user's say-so; never propose fan speed floors below 30 %; never suggest covering or insulating the transparent roof.
 
 ## Build and flash
 
 - Build: `pio run`
 - Flash over USB (COM3): `pio run -t upload`
 - Flash over WiFi: `pio run -e ota -t upload` (posts to `http://kiln.local/api/update`)
-- Bench board for development: named `kiln-bench`, at `http://kiln-bench.local/`; flash with `pio run -e ota-bench -t upload`. Try changes there before flashing the kiln
+- Bench board for development: named `kiln-bench`, at `http://kiln-bench.local/`; flash with `pio run -e ota-bench -t upload`. Try changes there before flashing the kiln when it is on; it is often off, and then the kiln is the target
 
 Bump `FW_VERSION` in `src/config.h` with each flash so `/api/status` confirms the new firmware is running.
 
 ## Talking to the running board
 
-The board is at `http://kiln.local/`. Use the HTTP API in `API.md` to troubleshoot it: `/api/status`, `/api/diag`, `/api/log`, and `POST /api/cmd` for commands such as `i2c` and `fan left on`.
+The board is at `http://kiln.local/`. Use the HTTP API in `API.md` to troubleshoot it: `/api/status`, `/api/diag`, `/api/log`, and `POST /api/cmd` for commands such as `i2c`, `fan left on` and `fan all on`.
 
 ## Reference
 
