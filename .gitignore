@@ -5,3 +5,4 @@ builds/
 __pycache__/
 *.lck
 *.kicad_prl
+.claude/scheduled_tasks.lock
